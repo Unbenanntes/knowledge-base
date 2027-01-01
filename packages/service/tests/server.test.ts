@@ -40,7 +40,7 @@ it('refuses input of the wrong type or with unknown fields instead of changing i
       additionalProperties: false,
     },
   };
-  app.post('/', { schema }, (request) => request.body);
+  app.post('/', { schema }, () => ({ accepted: true }));
   const send = async (payload: object) =>
     (await app.inject({ method: 'POST', url: '/', payload })).statusCode;
   expect(await send({ count: 1 })).toBe(200);
