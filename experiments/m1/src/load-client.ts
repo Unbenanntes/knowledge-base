@@ -34,7 +34,7 @@ const people = await Promise.all(
       token: 'x',
     });
     provider.attach();
-    provider.setAwarenessField('user', { name: `Person ${index}`, color: '#305500' });
+    provider.setAwarenessField('user', { name: `Person ${String(index)}`, color: '#305500' });
     await new Promise<void>((resolve) => {
       provider.on('synced', () => {
         resolve();
@@ -85,7 +85,9 @@ parentPort?.on('message', (message) => {
   } else {
     timers.forEach(clearInterval);
     setTimeout(() => {
-      const hashes = people.map(({ document }) => document.getXmlFragment('default').toString());
+      const hashes = people.map(({ document }) =>
+        JSON.stringify(document.getXmlFragment('default')),
+      );
       parentPort?.postMessage({
         latencies,
         disconnects,

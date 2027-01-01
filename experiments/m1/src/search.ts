@@ -5,6 +5,7 @@
 import { randomBytes } from 'node:crypto';
 import { Meilisearch, type SearchParams, type Settings } from 'meilisearch';
 import { startHttp } from './containers.ts';
+import { Converter, simplify, snippet } from './simplify.ts';
 
 const DOCUMENTS = 10_000;
 const LENGTH = 2000;
@@ -15,7 +16,15 @@ interface Entry {
   spaceId: string;
   title: string;
   body: string;
+  /** Simplified copies of the same length; only these are searched. */
+  titleKey?: string;
+  bodyKey?: string;
 }
+const withKeys = (entry: Entry): Entry => ({
+  ...entry,
+  titleKey: simplify(entry.title),
+  bodyKey: simplify(entry.body),
+});
 const settings: Settings = {
   searchableAttributes: ['title', 'body'],
   filterableAttributes: ['spaceId'],
@@ -24,6 +33,12 @@ const settings: Settings = {
 const chinese: Settings = {
   ...settings,
   localizedAttributes: [{ attributePatterns: ['*'], locales: ['cmn'] }],
+};
+
+const interchangeable: Settings = {
+  ...chinese,
+  searchableAttributes: ['titleKey', 'bodyKey'],
+  displayedAttributes: ['id', 'title', 'body', 'titleKey', 'bodyKey'],
 };
 
 // --- Hand-written set: document id -> text, and query -> the ids a person would expect.
@@ -47,7 +62,8 @@ const texts: Record<string, string> = {
 };
 const expected: [query: string, ids: string[]][] = [
   ['数据库', ['database']],
-  ['备份', ['database', 'backup']],
+  ['备份', ['database', 'backup', 'traditional']],
+  ['備份', ['database', 'backup', 'traditional']],
   ['数据库备份', ['database']],
   ['备份恢复', ['backup']],
   ['入职', ['handbook']],
@@ -74,7 +90,15 @@ const expected: [query: string, ids: string[]][] = [
   ['kubernets', ['kube']],
   ['服务器', ['kube']],
   ['協同', ['deploy']],
-  ['備份', ['traditional', 'database', 'backup']],
+  ['報銷', ['expense']],
+  ['週會', ['meeting']],
+  ['數據庫', ['database']],
+  ['台湾', ['traditional']],
+  ['台灣', ['traditional']],
+  ['办公室', ['traditional']],
+  ['资料库', ['traditional']],
+  ['还原', ['traditional']],
+  ['会议室', ['japan']],
   ['ERR_CONNECTION_REFUSED', ['error']],
   ['5432', ['error']],
   ['v1.12.0', ['error']],
@@ -116,6 +140,8 @@ function prose(length: number): string {
   return text;
 }
 
+const traditional = Converter({ from: 'cn', to: 't' });
+
 const quantiles = (values: number[]) => {
   const sorted = values.sort((a, b) => a - b);
   const at = (q: number) =>
@@ -138,20 +164,21 @@ try {
     ['default', settings, {}],
     ['cmn', chinese, {}],
     ['cmn, all words', chinese, { matchingStrategy: 'all' }],
-    ['cmn + query cmn, all words', chinese, { matchingStrategy: 'all', locales: ['cmn'] }],
+    ['simplified, all words', interchangeable, { matchingStrategy: 'all' }],
   ];
   const quality: Record<string, unknown>[] = [];
   const problems: Record<string, Record<string, string>> = {};
   for (const [name, configuration, parameters] of variants) {
     const index = client.index<Entry>(name.replace(/\W+/g, '-'));
     await index.updateSettings(configuration).waitTask();
-    await index.addDocuments(small, { primaryKey: 'id' }).waitTask();
+    const both = configuration === interchangeable;
+    await index.addDocuments(both ? small.map(withKeys) : small, { primaryKey: 'id' }).waitTask();
     let found = 0;
     let wanted = 0;
     let first = 0;
     let extra = 0;
     for (const [query, ids] of expected) {
-      const { hits } = await index.search(query, parameters);
+      const { hits } = await index.search(both ? simplify(query) : query, parameters);
       const got = hits.map((hit) => hit.id);
       const hit = ids.filter((id) => got.includes(id)).length;
       found += hit;
@@ -167,13 +194,24 @@ try {
     }
     quality.push({
       name,
-      recall: `${found}/${wanted}`,
-      firstIsRight: `${first}/${expected.filter(([, ids]) => ids.length).length}`,
+      recall: `${String(found)}/${String(wanted)}`,
+      firstIsRight: `${String(first)}/${String(expected.filter(([, ids]) => ids.length).length)}`,
       unexpected: extra,
     });
   }
   console.table(quality);
   console.table(problems);
+
+  // The highlighted passage must be the original text, in its own script.
+  const originals = client.index<Entry>('simplified-all-words');
+  for (const query of ['备份', '資料庫', '台湾', 'docker', '报销 发票']) {
+    const { hits } = await originals.search(simplify(query), {
+      matchingStrategy: 'all',
+      showMatchesPosition: true,
+    });
+    for (const hit of hits)
+      console.log(query, '->', snippet(hit.body, hit._matchesPosition?.bodyKey ?? []));
+  }
 
   // Markup in a document must not come back as markup.
   const markup = client.index<Entry>('markup');
@@ -188,20 +226,30 @@ try {
 
   // Speed
   const documents: Entry[] = Array.from({ length: DOCUMENTS }, (_, i) => ({
-    id: `d${i}`,
-    spaceId: `s${i % SPACES}`,
+    id: `d${String(i)}`,
+    spaceId: `s${String(i % SPACES)}`,
     title: prose(12),
     body: prose(LENGTH * (0.5 + random())),
-  }));
+  })).map((entry, i) =>
+    // Every second document is in traditional characters.
+    i % 2 ? { ...entry, title: traditional(entry.title), body: traditional(entry.body) } : entry,
+  );
   const average = documents.reduce((n, { body }) => n + body.length, 0) / DOCUMENTS;
   const index = client.index<Entry>('speed');
-  await index.updateSettings(chinese).waitTask();
+  await index.updateSettings(interchangeable).waitTask();
   let started = performance.now();
-  await index
-    .addDocuments(documents, { primaryKey: 'id' })
-    .waitTask({ timeout: 120_000, interval: 100 });
+  const keyed = documents.map(withKeys);
   console.log(
-    `${DOCUMENTS} documents, ${Math.round(average)} characters on average, indexed in ${Math.round((performance.now() - started) / 100) / 10} s`,
+    `simplifying all documents: ${String(Math.round(performance.now() - started))} ms, lengths kept: ${String(keyed.every((d) => d.body.length === d.bodyKey?.length))}`,
+  );
+  started = performance.now();
+  // One request may hold 100 MB at most.
+  const tasks = [];
+  for (let i = 0; i < keyed.length; i += 1000)
+    tasks.push(await index.addDocuments(keyed.slice(i, i + 1000), { primaryKey: 'id' }));
+  await client.tasks.waitForTasks(tasks, { timeout: 120_000, interval: 100 });
+  console.log(
+    `${String(DOCUMENTS)} documents, ${String(Math.round(average))} characters on average, indexed in ${String(Math.round((performance.now() - started) / 100) / 10)} s`,
   );
   console.log('memory and CPU:', server.stats());
 
@@ -209,33 +257,39 @@ try {
     i % 3 === 0 ? pick(real) : i % 3 === 1 ? `${pick(real)}${pick(real)}` : `${zipf()} ${zipf()}`,
   );
   const spaces = (count: number) =>
-    `spaceId IN [${Array.from({ length: count }, (_, i) => `s${i}`).join(',')}]`;
+    `spaceId IN [${Array.from({ length: count }, (_, i) => `s${String(i)}`).join(',')}]`;
   const options = (filter: string): SearchParams => ({
     filter,
     limit: 20,
     matchingStrategy: 'all',
     locales: ['cmn'],
-    attributesToRetrieve: ['id', 'title'],
-    attributesToHighlight: ['title', 'body'],
-    attributesToCrop: ['body'],
-    cropLength: 30,
+    attributesToRetrieve: ['id', 'title', 'body', 'titleKey', 'bodyKey'],
+    showMatchesPosition: true,
   });
+  /** What the API would do for one request: convert, search, cut out the passages. */
+  const find = async (query: string, filter: string) => {
+    const result = await index.search(simplify(query), options(filter));
+    const passages = result.hits.map((hit) =>
+      snippet(hit.body, hit._matchesPosition?.bodyKey ?? []),
+    );
+    return { ...result, passages };
+  };
   const speed: Record<string, object> = {};
   for (const count of [1, 20, 200, 1000]) {
     const times: number[] = [];
     for (const query of queries) {
       const at = performance.now();
-      await index.search(query, options(spaces(count)));
+      await find(query, spaces(count));
       times.push(performance.now() - at);
     }
-    speed[`filter with ${count} spaces`] = quantiles(times);
+    speed[`filter with ${String(count)} spaces`] = quantiles(times);
   }
   const parallel: number[] = [];
   await Promise.all(
     Array.from({ length: 20 }, async (_, lane) => {
       for (const query of queries.filter((_, i) => i % 20 === lane)) {
         const at = performance.now();
-        await index.search(query, options(spaces(20)));
+        await find(query, spaces(20));
         parallel.push(performance.now() - at);
       }
     }),
@@ -245,17 +299,19 @@ try {
   // How long until an edited document can be found, alone and while 50 others are saved?
   const delay = async (marker: string) => {
     const at = performance.now();
-    await index.addDocuments([{ id: marker, spaceId: 's0', title: marker, body: prose(LENGTH) }]);
-    while (!(await index.search(marker, options(spaces(1)))).hits.some((hit) => hit.id === marker))
+    await index.addDocuments([
+      withKeys({ id: marker, spaceId: 's0', title: marker, body: prose(LENGTH) }),
+    ]);
+    while (!(await find(marker, spaces(1))).hits.some((hit) => hit.id === marker))
       await new Promise((resolve) => setTimeout(resolve, 20));
     return performance.now() - at;
   };
   const alone: number[] = [];
-  for (let i = 0; i < 15; i++) alone.push(await delay(`alone${i}x`));
+  for (let i = 0; i < 15; i++) alone.push(await delay(`alone${String(i)}x`));
   speed['index delay, one document'] = quantiles(alone);
   started = performance.now();
   speed['index delay, 50 documents at once'] = quantiles(
-    await Promise.all(Array.from({ length: 50 }, (_, i) => delay(`busy${i}x`))),
+    await Promise.all(Array.from({ length: 50 }, (_, i) => delay(`busy${String(i)}x`))),
   );
   console.table(speed);
 

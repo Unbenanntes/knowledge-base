@@ -60,7 +60,7 @@ for (const others of sizes) {
   page.on('pageerror', (error) => {
     console.error(error);
   });
-  await page.goto(`http://127.0.0.1:${port}/?server=${encodeURIComponent(url)}`);
+  await page.goto(`http://127.0.0.1:${String(port)}/?server=${encodeURIComponent(url)}`);
   await page.waitForFunction(() => 'ready' in window);
   await page.evaluate('focusEditor()');
   workers.forEach((worker) => {
@@ -74,16 +74,18 @@ for (const others of sizes) {
       await cdp.send('Profiler.enable');
       await cdp.send('Profiler.start');
     }
-    const result = page.evaluate(`measure(${MS})`) as Promise<object>;
-    let measuring = true;
-    void result.finally(() => {
-      measuring = false;
-    });
-    while (measuring) {
-      await page.keyboard.press('b');
-      await wait(200);
-    }
-    rows.push({ others, slowdown, ...(await result) });
+    const result = page.evaluate<object>(`measure(${String(MS)})`);
+    const typing = new AbortController();
+    const typed = (async () => {
+      while (!typing.signal.aborted) {
+        await page.keyboard.press('b');
+        await wait(200);
+      }
+    })();
+    const measured = await result;
+    typing.abort();
+    await typed;
+    rows.push({ others, slowdown, ...measured });
     if (process.env.PROFILE) {
       const { profile } = await cdp.send('Profiler.stop');
       const self = new Map<string, number>();

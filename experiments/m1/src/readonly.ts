@@ -39,7 +39,7 @@ const server = new Server({
 });
 await server.listen();
 const url = server.webSocketURL;
-const text = (name: string) => server.hocuspocus.documents.get(name)?.getText('body').toString();
+const text = (name: string) => server.hocuspocus.documents.get(name)?.getText('body').toJSON();
 
 function awarenessOf(clientId: number, clock: number, state: object | null): Uint8Array {
   const doc = new Y.Doc();
@@ -80,8 +80,8 @@ for (const [attack, build] of Object.entries(attacks)) {
   }
   rows.push({
     attack,
-    writer: result['writer'] ?? '',
-    reader: result['reader'] ?? '',
+    writer: result.writer ?? '',
+    reader: result.reader ?? '',
     observerGotUpdates: seen,
   });
 }

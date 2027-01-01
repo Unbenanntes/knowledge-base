@@ -99,7 +99,7 @@ const server = new Server<Context>({
         removedClients.delete(id);
       }
     }
-    for (const state of states.values()) state['user'] = { name: context.name };
+    for (const state of states.values()) state.user = { name: context.name };
     return Promise.resolve();
   },
 });
@@ -107,7 +107,7 @@ await server.listen();
 const url = server.webSocketURL;
 
 const connections = () =>
-  [...server.hocuspocus.documents.values()].flatMap((d) => d.getConnections() as Connection[]);
+  [...server.hocuspocus.documents.values()].flatMap((d) => d.getConnections());
 function disconnect(connection: Connection): void {
   (connection.context as Context).revoked = true;
   const socket = connection.webSocket as unknown as {

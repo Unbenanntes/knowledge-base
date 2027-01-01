@@ -68,7 +68,7 @@ export async function startHttp(
     '--label',
     'kb-m1',
     '--publish',
-    `127.0.0.1::${port}`,
+    `127.0.0.1::${String(port)}`,
     ...Object.entries(environment).flatMap(([key, value]) => ['--env', `${key}=${value}`]),
     ...options,
     image(prefix),

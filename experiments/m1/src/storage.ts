@@ -16,6 +16,7 @@ import {
   PutBucketCorsCommand,
   PutObjectCommand,
   S3Client,
+  S3ServiceException,
   CreateMultipartUploadCommand,
   UploadPartCommand,
   CompleteMultipartUploadCommand,
@@ -42,7 +43,12 @@ async function open(path: string) {
       VGW_BACKEND_ARG: '/data',
       VGW_HEALTH: '/healthz',
     },
-    ['--user', `${getuid?.() ?? 0}:${getgid?.() ?? 0}`, '--volume', `${path}:/data`],
+    [
+      '--user',
+      `${String(getuid?.() ?? 0)}:${String(getgid?.() ?? 0)}`,
+      '--volume',
+      `${path}:/data`,
+    ],
   );
   const s3 = new S3Client({
     endpoint: gateway.url,
@@ -174,7 +180,7 @@ try {
   rows.push({
     attempt: '  headers',
     status: forced.status,
-    note: `${forced.headers.get('content-type')}; ${forced.headers.get('content-disposition')}`,
+    note: `${String(forced.headers.get('content-type'))}; ${String(forced.headers.get('content-disposition'))}`,
   });
   const short = await getSignedUrl(s3, new GetObjectCommand({ Bucket, Key: 'a.png' }), {
     expiresIn: 1,
@@ -187,8 +193,8 @@ try {
       attempt: `write key ${Key}`,
       status: await s3.send(new PutObjectCommand({ Bucket, Key, Body: 'x' })).then(
         ({ $metadata }) => $metadata.httpStatusCode ?? 0,
-        (error: { $metadata?: { httpStatusCode?: number } }) =>
-          error.$metadata?.httpStatusCode ?? 0,
+        (error: unknown) =>
+          error instanceof S3ServiceException ? (error.$metadata.httpStatusCode ?? 0) : 0,
       ),
     });
   const preflight = {
@@ -240,13 +246,13 @@ try {
     await s3.send(
       new PutObjectCommand({
         Bucket,
-        Key: `空间-${i % 5}/文档 ${i}/附件 ${i}.bin`,
+        Key: `空间-${String(i % 5)}/文档 ${String(i)}/附件 ${String(i)}.bin`,
         Body: randomBytes(i * 1000),
         ContentType: types[i % types.length],
-        ContentDisposition: i % 3 ? undefined : `attachment; filename="file-${i}.bin"`,
+        ContentDisposition: i % 3 ? undefined : `attachment; filename="file-${String(i)}.bin"`,
         CacheControl: 'private, max-age=60',
-        Metadata: { owner: `user-${i}` },
-        Tagging: i % 4 ? undefined : `kind=test${i}`,
+        Metadata: { owner: `user-${String(i)}` },
+        Tagging: i % 4 ? undefined : `kind=test${String(i)}`,
       }),
     );
   const big = { Bucket, Key: 'big.zip' };
@@ -328,7 +334,7 @@ try {
     ['rsync -a (no xattrs)', (to) => execFileSync('rsync', ['-a', `${original}/`, to])],
   ];
   for (const [i, [name, copy]] of methods.entries()) {
-    const to = join(directory.path, `restored-${i}`);
+    const to = join(directory.path, `restored-${String(i)}`);
     await mkdir(to);
     copy(to);
     gateway = await open(to);
