@@ -1,0 +1,59 @@
+// Copyright (c) 2027 Unbenanntes n.e.V.
+// SPDX-License-Identifier: MIT
+
+import type { Auth, Session } from '@kb/auth';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+
+/** Who may call a route: anyone, or people who are signed in. */
+export type Access = 'public' | 'session';
+
+declare module 'fastify' {
+  interface FastifyContextConfig {
+    access?: Access;
+  }
+  interface FastifyRequest {
+    /** Read it with sessionOf(). */
+    currentSession: Session | null;
+  }
+}
+
+export function refuse(
+  reply: FastifyReply,
+  statusCode: number,
+  code: string,
+  message: string,
+): FastifyReply {
+  return reply.code(statusCode).send({ statusCode, code, message });
+}
+
+/** The session of a request to a route with the access `session`. */
+export function sessionOf(request: FastifyRequest): Session {
+  if (!request.currentSession) throw new Error('this route does not require a session');
+  return request.currentSession;
+}
+
+/** Checks every request, and that every route added afterwards says who may call it. */
+export function addAccess(app: FastifyInstance, auth: Auth, publicUrl: string): void {
+  app.decorateRequest('currentSession', null);
+
+  app.addHook('onRoute', ({ method, url, config }) => {
+    if (!config?.access) throw new Error(`${String(method)} ${url} does not say who may call it`);
+  });
+
+  app.addHook('onRequest', async (request, reply) => {
+    reply.header('cache-control', 'no-store');
+    // Browsers send `Origin` with every request that can change something, and pages cannot
+    // forge it. So another site cannot act for somebody who is signed in here.
+    const isSafe = request.method === 'GET' || request.method === 'HEAD';
+    if (!isSafe && request.headers.origin !== publicUrl) {
+      return refuse(reply, 403, 'wrong_origin', 'The request must come from this site');
+    }
+    // createServer() added the health check before. It must not depend on the database.
+    const { url, config } = request.routeOptions;
+    if (request.is404 || url === '/healthz' || config.access === 'public') return;
+    const { session, cookies } = await auth.getSession(request.headers.cookie);
+    if (cookies.length > 0) reply.header('set-cookie', cookies);
+    if (!session) return refuse(reply, 401, 'signed_out', 'Sign in first');
+    request.currentSession = session;
+  });
+}

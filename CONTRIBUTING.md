@@ -25,6 +25,8 @@ pnpm install
 pnpm check
 ```
 
+The tests need Docker: they start a throwaway PostgreSQL.
+
 `pnpm check` runs what the `Checks` job in CI runs: formatting, licences, types, lint, tests and the build. `pnpm format` fixes the formatting.
 
 ## Run everything
@@ -36,7 +38,14 @@ pnpm stack                     # build, start and wait until every service is he
 docker compose down            # stop; the data stays
 ```
 
-The first start writes random passwords to `.env`. The web client is at http://127.0.0.1:3000, the API at port 3001 and the collaboration server at port 3002; set `WEB_PORT`, `API_PORT` or `COLLAB_PORT` to change them.
+The first start writes random passwords to `.env`; later starts add settings that are new. The web client is at http://localhost:3000, the API at port 3001 and the collaboration server at port 3002; set `WEB_PORT`, `API_PORT` or `COLLAB_PORT` to change them.
+
+Settings of the API, in the environment or in `.env`:
+
+| Name                  | Meaning                                                                                            |
+| --------------------- | -------------------------------------------------------------------------------------------------- |
+| `PUBLIC_URL`          | Where people open the site. `https://`, except on `localhost`                                      |
+| `ALLOW_PUBLIC_SIGNUP` | `true` lets anybody create an account. Otherwise only the first person can, who owns the workspace |
 
 ## Code rules the checks enforce
 

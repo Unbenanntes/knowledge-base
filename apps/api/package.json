@@ -9,6 +9,12 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@kb/service": "workspace:*"
+    "@kb/auth": "workspace:*",
+    "@kb/db": "workspace:*",
+    "@kb/service": "workspace:*",
+    "fastify": "5.12.10"
+  },
+  "devDependencies": {
+    "kysely": "0.29.10"
   }
 }

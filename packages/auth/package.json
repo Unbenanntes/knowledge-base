@@ -1,0 +1,17 @@
+{
+  "name": "@kb/auth",
+  "description": "Accounts and sessions, shared by the API and the collaboration server",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@kb/db": "workspace:*",
+    "@node-rs/argon2": "2.2.2",
+    "better-auth": "1.7.32",
+    "kysely": "0.29.10"
+  }
+}
