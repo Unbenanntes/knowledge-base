@@ -153,10 +153,17 @@ export function createAuth(options: AuthOptions) {
       }
     },
 
-    /** The session of a `Cookie` header. Fails if the database does not answer. */
-    async getSession(cookie: string | undefined): Promise<SessionResult> {
+    /**
+     * The session of a `Cookie` header. Fails if the database does not answer. Without `extend`
+     * the session keeps its end, for answers that cannot carry the new cookie.
+     */
+    async getSession(
+      cookie: string | undefined,
+      { extend = true }: { extend?: boolean } = {},
+    ): Promise<SessionResult> {
       const { headers, response } = await library.api.getSession({
         headers: cookieHeader(cookie),
+        query: { disableRefresh: !extend },
         returnHeaders: true,
       });
       if (!response) return { session: null, cookies: headers.getSetCookie() };
