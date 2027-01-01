@@ -35,6 +35,10 @@ export default defineConfig([
     },
   },
   {
+    // `const { secret, ...rest } = row` is how a field is left out.
+    rules: { '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }] },
+  },
+  {
     // remove() is the only code that may delete from disk.
     ignores: ['packages/service/src/remove.ts'],
     rules: {

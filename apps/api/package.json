@@ -14,10 +14,10 @@
     "@kb/db": "workspace:*",
     "@kb/service": "workspace:*",
     "fastify": "5.12.10",
+    "kysely": "0.29.10",
     "nodemailer": "11.4.1"
   },
   "devDependencies": {
-    "@types/nodemailer": "8.0.2",
-    "kysely": "0.29.10"
+    "@types/nodemailer": "8.0.2"
   }
 }

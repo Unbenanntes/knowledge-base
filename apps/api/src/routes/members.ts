@@ -5,7 +5,7 @@ import type { Auth, Change } from '@kb/auth';
 import type { InvitableRole } from '@kb/db';
 import { audit, type AuditEvent } from '@kb/service';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { actorOf, forbid, refuse } from '../access.ts';
+import { actorOf, forbid, refuse, refuseMissing } from '../access.ts';
 import { invitationLink, resetLink } from '../links.ts';
 import { invitationMail, type Mailer } from '../mail.ts';
 import { email, idParams, invitableRole, object } from '../schemas.ts';
@@ -21,7 +21,7 @@ function refuseChange(reply: FastifyReply, status: Exclude<Change['status'], 'do
     case 'forbidden':
       return forbid(reply);
     case 'not_found':
-      return refuse(reply, 404, 'not_found', 'Not Found');
+      return refuseMissing(reply);
     case 'deactivated':
       return refuse(reply, 409, 'deactivated', 'This account is deactivated');
   }

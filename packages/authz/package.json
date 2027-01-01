@@ -9,6 +9,7 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@kb/db": "workspace:*"
+    "@kb/db": "workspace:*",
+    "kysely": "0.29.10"
   }
 }

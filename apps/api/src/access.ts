@@ -2,12 +2,25 @@
 // SPDX-License-Identifier: MIT
 
 import type { Auth, Session } from '@kb/auth';
-import { findActor, mayDo, WORKSPACE_ACTIONS, type Actor, type WorkspaceAction } from '@kb/authz';
+import {
+  findActor,
+  findSpaceAccess,
+  mayDo,
+  mayInSpace,
+  SPACE_ACTIONS,
+  WORKSPACE_ACTIONS,
+  type Actor,
+  type SpaceAction,
+  type WorkspaceAction,
+} from '@kb/authz';
 import type { Database } from '@kb/db';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
-/** Who may call a route: anyone, people who are signed in, or people who may do this. */
-export type Access = 'public' | 'session' | WorkspaceAction;
+/**
+ * Who may call a route: anyone, people who are signed in, or people who may do this. What somebody
+ * may do in a space is checked for the space in the address, `:spaceId`.
+ */
+export type Access = 'public' | 'session' | WorkspaceAction | SpaceAction;
 
 declare module 'fastify' {
   interface FastifyContextConfig {
@@ -30,6 +43,8 @@ export function refuse(
   return reply.code(statusCode).send({ statusCode, code, message });
 }
 
+export const refuseMissing = (reply: FastifyReply) => refuse(reply, 404, 'not_found', 'Not Found');
+
 export const forbid = (reply: FastifyReply) =>
   refuse(reply, 403, 'forbidden', 'You are not allowed to do this');
 
@@ -39,11 +54,16 @@ export function sessionOf(request: FastifyRequest): Session {
   return request.currentSession;
 }
 
-/** Who makes a request to a route whose access is a workspace action. */
+/** Who makes a request to a route that requires a role. */
 export function actorOf(request: FastifyRequest): Actor {
   if (!request.currentActor) throw new Error('this route does not require a role');
   return request.currentActor;
 }
+
+const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+const isSpaceAction = (access: string): access is SpaceAction => access in SPACE_ACTIONS;
+const isWorkspaceAction = (access: string): access is WorkspaceAction =>
+  access in WORKSPACE_ACTIONS;
 
 /** Checks every request, and that every route added afterwards says who may call it. */
 export function addAccess(app: FastifyInstance, auth: Auth, db: Database, publicUrl: string): void {
@@ -52,7 +72,14 @@ export function addAccess(app: FastifyInstance, auth: Auth, db: Database, public
 
   app.addHook('onRoute', ({ method, url, config }) => {
     const access = config?.access;
-    if (!access || !(['public', 'session'].includes(access) || access in WORKSPACE_ACTIONS)) {
+    if (
+      !access ||
+      !(
+        ['public', 'session'].includes(access) ||
+        isWorkspaceAction(access) ||
+        (isSpaceAction(access) && url.includes('/:spaceId'))
+      )
+    ) {
       throw new Error(`${String(method)} ${url} does not say who may call it`);
     }
   });
@@ -74,7 +101,13 @@ export function addAccess(app: FastifyInstance, auth: Auth, db: Database, public
     request.currentSession = session;
     if (config.access === 'session') return;
     const actor = await findActor(db, session.user.id);
-    if (!actor || !config.access || !mayDo(actor.role, config.access)) return forbid(reply);
+    if (!actor || !config.access) return forbid(reply);
+    if (isSpaceAction(config.access)) {
+      const { spaceId = '' } = request.params as { spaceId?: string };
+      const space = UUID.test(spaceId) ? await findSpaceAccess(db, actor.userId, spaceId) : null;
+      if (!space) return refuseMissing(reply);
+      if (!mayInSpace(space, config.access)) return forbid(reply);
+    } else if (!mayDo(actor.role, config.access)) return forbid(reply);
     request.currentActor = actor;
   });
 }
