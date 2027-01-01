@@ -39,7 +39,7 @@ export function imagesInYaml(text: string): string[] {
   const images: string[] = [];
   const visit = (value: unknown, key?: string): void => {
     if (typeof value === 'string') {
-      const scheme = /^(?:docker|docker-image|oci):\/\/(.+)$/.exec(value);
+      const scheme = /^(?:[^=\s]+=)?(?:docker|docker-image|oci):\/\/(.+)$/.exec(value);
       if (scheme?.[1]) images.push(scheme[1]);
       else if (key === 'image' || key === 'container') images.push(value);
       else if (key === 'dockerfile_inline') images.push(...imagesInDockerfile(value));

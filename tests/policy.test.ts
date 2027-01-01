@@ -107,6 +107,8 @@ services:
   b:
     build: { dockerfile_inline: 'FROM inline:1', additional_contexts: { x: 'docker-image://context:1' } }
     volumes: [{ type: image, source: 'volume:1', target: /x }]
+  c:
+    build: { additional_contexts: ['x=docker-image://context:2'] }
 jobs:
   c: { container: 'job:1', steps: [{ uses: 'docker://step:1' }, { uses: 'actions/checkout@v7' }] }
 `;
@@ -115,6 +117,7 @@ jobs:
       'inline:1',
       'context:1',
       'volume:1',
+      'context:2',
       'job:1',
       'step:1',
     ]);
