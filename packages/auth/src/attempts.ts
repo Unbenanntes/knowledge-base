@@ -1,16 +1,14 @@
 // Copyright (c) 2027 Unbenanntes n.e.V.
 // SPDX-License-Identifier: MIT
 
-import { createHash } from 'node:crypto';
 import type { Database } from '@kb/db';
 import { sql } from 'kysely';
+import { sha256 } from './tokens.ts';
 
 // FR-1.1: five wrong passwords in a row lock the account for 15 minutes.
 const MAX_FAILURES = 5;
 const LOCK_MINUTES = 15;
 const FORGET_DAYS = 30;
-
-const hashOf = (email: string) => createHash('sha256').update(email).digest('hex');
 
 /**
  * Counts an attempt as failed before the password is checked, so that guesses sent at the same
@@ -24,7 +22,7 @@ export async function beginAttempt(db: Database, email: string): Promise<number>
     .where('updated_at', '<', sql<Date>`now() - make_interval(days => ${FORGET_DAYS})`)
     .execute();
   const { rows } = await sql`
-    insert into sign_in_attempts as a (email_hash, failures) values (${hashOf(email)}, 1)
+    insert into sign_in_attempts as a (email_hash, failures) values (${sha256(email)}, 1)
     on conflict (email_hash) do update set
       failures = case when a.locked_until is null then a.failures + 1 else 1 end,
       locked_until = case
@@ -38,12 +36,12 @@ export async function beginAttempt(db: Database, email: string): Promise<number>
   const locked = await db
     .selectFrom('sign_in_attempts')
     .select(sql<number>`ceil(extract(epoch from locked_until - now()))::int`.as('seconds'))
-    .where('email_hash', '=', hashOf(email))
+    .where('email_hash', '=', sha256(email))
     .executeTakeFirst();
   return Math.max(1, locked?.seconds ?? 1);
 }
 
 /** The password was right: start counting from zero. */
 export async function clearAttempts(db: Database, email: string): Promise<void> {
-  await db.deleteFrom('sign_in_attempts').where('email_hash', '=', hashOf(email)).execute();
+  await db.deleteFrom('sign_in_attempts').where('email_hash', '=', sha256(email)).execute();
 }

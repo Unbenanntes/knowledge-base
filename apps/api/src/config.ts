@@ -1,11 +1,16 @@
 // Copyright (c) 2027 Unbenanntes n.e.V.
 // SPDX-License-Identifier: MIT
 
+import { EMAIL_PATTERN } from '@kb/auth';
+import type { MailConfig } from './mail.ts';
+
 export interface Config {
   databaseUrl: string;
   authSecret: string;
   publicUrl: string;
   allowPublicSignup: boolean;
+  /** Null: no mail, administrators pass links on by hand. */
+  mail: MailConfig | null;
 }
 
 /** Reads the settings from the environment. Error messages never repeat a value. */
@@ -33,5 +38,20 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
     authSecret,
     publicUrl: url.origin,
     allowPublicSignup: signup === 'true',
+    mail: readMail(env),
   };
+}
+
+function readMail({ SMTP_URL, MAIL_FROM }: NodeJS.ProcessEnv): MailConfig | null {
+  if (!SMTP_URL) return null;
+  const url = URL.parse(SMTP_URL);
+  if (!url?.hostname || !['smtp:', 'smtps:'].includes(url.protocol)) {
+    throw new Error('SMTP_URL must start with smtp:// or smtps://');
+  }
+  // Parameters could turn off what createMailer() sets.
+  if (url.search || url.hash) throw new Error('SMTP_URL must not have parameters');
+  if (!MAIL_FROM || !new RegExp(EMAIL_PATTERN, 'u').test(MAIL_FROM)) {
+    throw new Error('MAIL_FROM must be a plain address if SMTP_URL is set');
+  }
+  return { url: SMTP_URL, from: MAIL_FROM };
 }

@@ -9,6 +9,7 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@kb/authz": "workspace:*",
     "@kb/db": "workspace:*",
     "@node-rs/argon2": "2.2.2",
     "better-auth": "1.7.32",

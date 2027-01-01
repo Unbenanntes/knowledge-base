@@ -3,4 +3,4 @@
 
 export { connect, type Database } from './database.ts';
 export { APP_ROLE, createAppRole, migrate } from './migrate.ts';
-export type { Tables, WorkspaceRole } from './schema.ts';
+export type { InvitableRole, Tables, WorkspaceRole } from './schema.ts';

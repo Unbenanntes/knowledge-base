@@ -6,7 +6,9 @@ import { connect } from '@kb/db';
 import type { FastifyInstance } from 'fastify';
 import { addAccess } from './access.ts';
 import type { Config } from './config.ts';
+import { createMailer } from './mail.ts';
 import { addAuthRoutes } from './routes/auth.ts';
+import { addMemberRoutes } from './routes/members.ts';
 
 /** Adds everything the API does to a server. */
 export function addApi(app: FastifyInstance, config: Config): void {
@@ -23,6 +25,10 @@ export function addApi(app: FastifyInstance, config: Config): void {
       app.log.error({ reason: message }, 'session library');
     },
   });
-  addAccess(app, auth, config.publicUrl);
-  addAuthRoutes(app, auth);
+  const mailer = createMailer(config.mail, app.log);
+  app.addHook('onClose', () => mailer.close());
+  const { publicUrl } = config;
+  addAccess(app, auth, db, publicUrl);
+  addAuthRoutes(app, { auth, db, mailer, publicUrl });
+  addMemberRoutes(app, { auth, mailer, publicUrl });
 }

@@ -10,11 +10,14 @@
   },
   "dependencies": {
     "@kb/auth": "workspace:*",
+    "@kb/authz": "workspace:*",
     "@kb/db": "workspace:*",
     "@kb/service": "workspace:*",
-    "fastify": "5.12.10"
+    "fastify": "5.12.10",
+    "nodemailer": "11.4.1"
   },
   "devDependencies": {
+    "@types/nodemailer": "8.0.2",
     "kysely": "0.29.10"
   }
 }
