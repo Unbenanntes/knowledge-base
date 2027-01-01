@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (c) 2027 Unbenanntes n.e.V.
+# SPDX-License-Identifier: MIT
+#
 # Refuses pushes to main, rewritten history, private email addresses and internal files.
 set -uo pipefail
 zero=0000000000000000000000000000000000000000

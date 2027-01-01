@@ -29,6 +29,8 @@ jobs:
           require-lockfile: true
       - name: Format
         run: pnpm format:check
+      - name: Licences, images and headers
+        run: pnpm policy
       - name: Types
         run: pnpm typecheck
       - name: Lint

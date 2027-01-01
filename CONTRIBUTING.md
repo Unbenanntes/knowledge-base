@@ -6,7 +6,7 @@ The project is at an early stage. Pull requests are limited to collaborators; is
 
 - Submit only your own work. Do not copy or adapt code from other knowledge base products.
 - Contributions are licensed under the [MIT License](LICENSE), like the rest of the project.
-- Do not add dependencies or container images under GPL, AGPL, BSL or SSPL, or ones that are no longer maintained.
+- Do not add dependencies or container images under GPL, LGPL, AGPL, BSL or SSPL, or ones that are no longer maintained.
 - Report security problems privately, see [SECURITY.md](SECURITY.md).
 
 ## Workflow
@@ -25,4 +25,14 @@ pnpm install
 pnpm check
 ```
 
-`pnpm check` runs what CI runs: formatting, types, lint, tests and the build. `pnpm format` fixes the formatting.
+`pnpm check` runs what CI runs: formatting, licences, types, lint, tests and the build. `pnpm format` fixes the formatting.
+
+## Dependencies
+
+`pnpm policy` fails when
+
+- a package in `pnpm-lock.yaml`, for any platform, has a licence that is not in `scripts/policy/allowlist.json`,
+- a Dockerfile, compose file or workflow uses an image that is not in that file, tag included,
+- a source file does not start with the copyright and SPDX lines.
+
+Adding a licence or an image to the allowlist needs a reason in the pull request.

@@ -15,4 +15,4 @@
 - [ ] New behaviour has tests
 - [ ] Every new route or WebSocket entry point has permission tests
 - [ ] The code is our own work and not taken from another product
-- [ ] New dependencies and container images are maintained and not under GPL, AGPL, BSL or SSPL
+- [ ] New dependencies and container images are maintained and not under GPL, LGPL, AGPL, BSL or SSPL
