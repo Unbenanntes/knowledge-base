@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (c) 2027 Unbenanntes n.e.V.
+# SPDX-License-Identifier: MIT
+#
 # Fails when internal files are about to become public.
 #
 #   scripts/check-public-content.sh            check the index
