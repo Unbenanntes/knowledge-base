@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Enable with: git config core.hooksPath .githooks
+set -uo pipefail
+for who in GIT_AUTHOR_IDENT GIT_COMMITTER_IDENT; do
+  if [[ $(git var "$who") != *"@users.noreply.github.com>"* ]]; then
+    echo "pre-commit: set user.email to your GitHub noreply address; this repository is public." >&2
+    exit 1
+  fi
+done
+exec "$(git rev-parse --show-toplevel)/scripts/check-public-content.sh"

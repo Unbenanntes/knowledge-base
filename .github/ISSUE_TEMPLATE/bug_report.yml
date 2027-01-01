@@ -1,0 +1,62 @@
+name: Bug report
+description: Something does not work as expected.
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Report security problems privately, see SECURITY.md. This includes any access to content without permission.
+        Remove passwords, tokens and personal data before you post logs.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Accounts and workspaces
+        - Spaces and document tree
+        - Editor and attachments
+        - Collaboration and history
+        - Search
+        - Deployment
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: data_loss
+    attributes:
+      label: Was content lost or damaged?
+      options:
+        - "No"
+        - "Yes"
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Version and environment
+      placeholder: Commit or version, browser, operating system
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      render: text
