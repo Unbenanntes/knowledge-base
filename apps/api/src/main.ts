@@ -2,5 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 import { startService } from '@kb/service';
+import { addApi } from './app.ts';
+import { readConfig } from './config.ts';
 
-await startService('api');
+await startService('api', (app) => {
+  addApi(app, readConfig(process.env));
+});

@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@kb/db": "workspace:*",
     "@kb/service": "workspace:*",
     "@types/node": "24.19.5",
     "eslint": "10.17.0",
