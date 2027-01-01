@@ -25,7 +25,7 @@ const deleteAll = () => compose('down', '--volumes', '--timeout', '1');
 const isStarted =
   run(process.execPath, 'scripts/create-env.ts') &&
   deleteAll() &&
-  compose('up', '--build', '--detach', '--wait', '--wait-timeout', '180', 'web', 'api');
+  compose('up', '--build', '--detach', '--wait', '--wait-timeout', '180', 'web', 'api', 'collab');
 const isPassed = isStarted && run('pnpm', 'exec', 'playwright', 'test', ...process.argv.slice(2));
 if (!isPassed) compose('logs', '--no-color');
 const isDeleted = deleteAll();

@@ -47,7 +47,7 @@ docker compose down            # stop; the data stays
 
 The first start writes random passwords to `.env`; later starts add settings that are new. The web client is at http://localhost:3000, the API at port 3001 and the collaboration server at port 3002; set `WEB_PORT`, `API_PORT` or `COLLAB_PORT` to change them.
 
-Settings of the API, in the environment or in `.env`:
+Settings of the API, in the environment or in `.env`. The collaboration server uses `PUBLIC_URL` too:
 
 | Name                    | Meaning                                                                                                                                                           |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |

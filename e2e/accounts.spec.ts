@@ -3,6 +3,7 @@
 
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test as base, type Browser, type Page } from '@playwright/test';
+import { WebSocket } from 'ws';
 
 const PASSWORD = 'correct horse 1';
 const owner = { name: '林墨', email: 'owner@example.org' };
@@ -46,6 +47,25 @@ const openMembers = async (page: Page) => {
   await signIn(page, owner.email);
   await page.getByRole('link', { name: '成员', exact: true }).click();
   await expect(page.getByRole('heading', { name: '成员' })).toBeVisible();
+};
+
+/** Opens the connection for editing with the cookies of a browser. */
+const connect = async (page: Page) => {
+  const cookies = await page.context().cookies();
+  const socket = new WebSocket('ws://localhost:3102/collab', {
+    origin: new URL(page.url()).origin,
+    headers: { cookie: cookies.map(({ name, value }) => `${name}=${value}`).join('; ') },
+  });
+  const closed = new Promise<{ code: number; at: number }>((resolve) => {
+    socket.on('close', (code) => {
+      resolve({ code, at: Date.now() });
+    });
+  });
+  await new Promise((resolve, reject) => {
+    socket.on('open', resolve);
+    socket.on('error', reject);
+  });
+  return { socket, closed };
 };
 
 const copied = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
@@ -197,8 +217,16 @@ test('roles and deactivation (FR-1.1, FR-1.2)', async ({ page, browser }) => {
 
   await page.getByRole('button', { name: '停用账号' }).click();
   await checkLook(page, 'deactivate');
+  const [mine, theirs] = [await connect(page), await connect(other)];
+  const startedAt = Date.now();
   await page.getByRole('button', { name: '停用账号' }).click();
   await expect(page.getByText('这个账号已停用')).toBeVisible();
+  const { code, at } = await theirs.closed;
+  expect(code).toBe(4401);
+  expect(at - startedAt).toBeLessThan(5000);
+  await expect(connect(other)).rejects.toThrow('401');
+  expect(mine.socket.readyState).toBe(WebSocket.OPEN);
+  mine.socket.close();
   await page.keyboard.press('Escape');
   await expect(row).toContainText('已停用');
   await checkLook(page, 'members');

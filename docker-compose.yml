@@ -54,6 +54,14 @@ services:
   collab:
     <<: *service
     command: [node, apps/collab/src/main.ts]
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+      DATABASE_URL: postgres://kb_app:${DATABASE_APP_PASSWORD:?start with pnpm stack}@postgres:5432/kb
+      AUTH_SECRET: ${AUTH_SECRET:?start with pnpm stack}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:${WEB_PORT:-3000}}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
     ports: ['127.0.0.1:${COLLAB_PORT:-3002}:3000']
 
   worker:
