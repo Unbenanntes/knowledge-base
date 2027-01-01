@@ -174,7 +174,8 @@ describe('asking for a link', () => {
       from: 'MAIL FROM:<kb@example.org>',
       to: [`RCPT TO:<${owner.email}>`],
     });
-    const token = new RegExp(`${ORIGIN}/reset-password#([\\w-]+)`).exec(mail.text(0))?.[1] ?? '';
+    const token = /\/reset-password#([\w-]+)/.exec(mail.text(0))?.[1] ?? '';
+    expect(mail.text(0)).toContain(`\n${ORIGIN}/reset-password#${token}\n`);
     expect((await reset(server, token)).status).toBe(204);
     expect((await server.signIn(owner.email, NEW)).status).toBe(200);
     expect(mail.mails).toHaveLength(1);

@@ -37,8 +37,9 @@ describe('invitations', () => {
       { email: owner.email, status: 'has_account' },
     ]);
     const link = results[0]?.link;
-    expect(link).toMatch(new RegExp(`^${ORIGIN}/join#[\\w-]{43}$`));
     const invitation = tokenOf(link);
+    expect(invitation).toMatch(/^[\w-]{43}$/);
+    expect(link).toBe(`${ORIGIN}/join#${invitation}`);
 
     expect(
       await server.call('POST', '/api/auth/invitation', { body: { token: invitation } }),
