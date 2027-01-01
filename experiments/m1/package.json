@@ -1,0 +1,37 @@
+{
+  "name": "@kb/experiments-m1",
+  "description": "Measurements for M1. Not product code; this branch is not merged.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1200.0",
+    "@aws-sdk/s3-request-presigner": "3.1200.0",
+    "@hocuspocus/provider": "4.11.0",
+    "@hocuspocus/server": "4.11.0",
+    "@kb/service": "workspace:*",
+    "@node-rs/argon2": "2.2.2",
+    "@tiptap/core": "3.35.4",
+    "@tiptap/extension-collaboration": "3.35.4",
+    "@tiptap/extension-collaboration-caret": "3.35.4",
+    "@tiptap/pm": "3.35.4",
+    "@tiptap/starter-kit": "3.35.4",
+    "@tiptap/y-tiptap": "3.3.3",
+    "better-auth": "1.7.32",
+    "lib0": "0.2.121",
+    "meilisearch": "0.64.2",
+    "pg": "8.23.1",
+    "playwright": "1.66.1",
+    "vite": "8.4.6",
+    "ws": "8.23.4",
+    "y-protocols": "1.0.7",
+    "yjs": "13.6.33"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1",
+    "@types/ws": "8.18.2"
+  }
+}
