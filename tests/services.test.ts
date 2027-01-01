@@ -58,9 +58,9 @@ describe('create-env', () => {
     const [one = '', two = ''] = files.map((file) => readFileSync(file, 'utf8'));
     expect(one).toMatch(/^(?:[A-Z\d_]+=[\da-f]{20,}\n){4}$/);
     expect(one).not.toBe(two);
-    expect(statSync(files[0] ?? '').mode & 0o777).toBe(0o600);
 
     expect(await start('scripts/create-env.ts', {}, [files[0] ?? '']).exit).toEqual([0, null]);
     expect(readFileSync(files[0] ?? '', 'utf8')).toBe(one);
+    expect(statSync(files[0] ?? '').mode & 0o777).toBe(0o600);
   });
 });
