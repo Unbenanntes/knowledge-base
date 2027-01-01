@@ -1,0 +1,16 @@
+packages:
+  - apps/*
+  - packages/*
+
+engineStrict: true
+savePrefix: ''
+strictPeerDependencies: true
+
+# These plugins come with eslint-config-next and do not list ESLint 10 yet.
+# Next.js supports the combination: https://nextjs.org/docs/app/api-reference/config/eslint
+overrides:
+  'eslint-plugin-import>eslint:peer': ^9 || ^10
+  'eslint-plugin-jsx-a11y>eslint:peer': ^9 || ^10
+  'eslint-plugin-react>eslint:peer': ^9 || ^10
+  # Pulls in an LGPL binary and is only needed for the image optimizer, which apps/web turns off.
+  'next>sharp:optional': '-'

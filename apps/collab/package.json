@@ -1,0 +1,10 @@
+{
+  "name": "@kb/collab",
+  "description": "Real-time collaboration server",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "@kb/api",
+  "description": "HTTP API",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc"
+  }
+}

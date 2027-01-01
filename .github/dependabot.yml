@@ -6,4 +6,19 @@ updates:
       interval: weekly
     groups:
       actions:
-        patterns: ["*"]
+        patterns: ['*']
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ['*']
+        update-types: [minor, patch]
+    ignore:
+      # typescript-eslint supports TypeScript below 6.1 only.
+      - dependency-name: typescript
+        versions: ['>=6.1']
+      # Follows the Node.js version in .node-version.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
