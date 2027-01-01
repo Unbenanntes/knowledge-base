@@ -52,3 +52,41 @@ export async function startPostgres() {
   }
   return { id, connectionString, stop: () => docker('stop', '--time', '1', id) };
 }
+
+/** Starts an image with one port on the loopback interface and waits until `path` answers. */
+export async function startHttp(
+  prefix: string,
+  port: number,
+  path: string,
+  environment: Record<string, string>,
+  options: string[] = [],
+) {
+  const id = docker(
+    'run',
+    '--detach',
+    '--rm',
+    '--label',
+    'kb-m1',
+    '--publish',
+    `127.0.0.1::${port}`,
+    ...Object.entries(environment).flatMap(([key, value]) => ['--env', `${key}=${value}`]),
+    ...options,
+    image(prefix),
+  );
+  const url = `http://127.0.0.1:${docker('port', id, String(port)).split(':').at(-1) ?? ''}`;
+  for (let i = 0; ; i++) {
+    const ok = await fetch(url + path).then(
+      (response) => response.ok,
+      () => false,
+    );
+    if (ok) break;
+    if (i > 100) throw new Error(`${prefix} did not start:\n${docker('logs', id)}`);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  return {
+    id,
+    url,
+    stats: () => docker('stats', '--no-stream', '--format', '{{.MemUsage}} {{.CPUPerc}}', id),
+    stop: () => docker('stop', '--time', '1', id),
+  };
+}
