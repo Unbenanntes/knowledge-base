@@ -2,26 +2,23 @@
 // SPDX-License-Identifier: MIT
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { temporaryDirectory } from '@kb/service/testing';
 import { describe, expect, it } from 'vitest';
-import { readAllowlist } from '../scripts/policy/common.ts';
+import { isAllowed, readAllowlist } from '../scripts/policy/common.ts';
 import { hasHeader, needsHeader } from '../scripts/policy/headers.ts';
 import { checkImages, imagesInDockerfile, imagesInYaml } from '../scripts/policy/images.ts';
 import { checkLicenses, lockedPackages } from '../scripts/policy/licenses.ts';
 
 const root = dirname(import.meta.dirname);
 
-/** A git repository in its own temporary directory, removed when it goes out of scope. */
-function repository(files: Record<string, string>) {
-  const directory = mkdtempDisposableSync(join(tmpdir(), 'kb-policy-'));
+function createRepository(path: string, files: Record<string, string>): void {
   for (const [file, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(directory.path, file)), { recursive: true });
-    writeFileSync(join(directory.path, file), text);
+    mkdirSync(dirname(join(path, file)), { recursive: true });
+    writeFileSync(join(path, file), text);
   }
-  execFileSync('git', ['init', '-q'], { cwd: directory.path });
-  return directory;
+  execFileSync('git', ['init', '-q'], { cwd: path });
 }
 
 describe('allowlist', () => {
@@ -29,11 +26,23 @@ describe('allowlist', () => {
     const { licenses } = readAllowlist();
     expect(licenses.filter((license) => new RegExp(`\\b${family}\\b`).test(license))).toEqual([]);
   });
+
+  it.each([
+    ['MIT', true],
+    ['MIT AND ISC', true],
+    ['MIT AND LGPL-3.0-or-later', false],
+    ['(MIT OR GPL-3.0-only)', false],
+    ['MIT AND (ISC OR GPL-3.0-only)', false],
+    ['', false],
+  ])('judges "%s"', (license, allowed) => {
+    expect(isAllowed(license, ['MIT', 'ISC'])).toBe(allowed);
+  });
 });
 
 describe('licences', () => {
-  it('rejects an AGPL package that only a workspace package depends on', () => {
-    using directory = repository({
+  it('rejects an AGPL package that only a workspace package depends on', async () => {
+    await using directory = await temporaryDirectory();
+    createRepository(directory.path, {
       '.gitignore': 'node_modules/\n',
       'package.json': '{ "name": "root", "private": true }',
       'pnpm-workspace.yaml': 'packages: [apps/*]\n',
@@ -123,8 +132,9 @@ jobs:
     ]);
   });
 
-  it('accepts only the exact reference on the allowlist', () => {
-    using directory = repository({
+  it('accepts only the exact reference on the allowlist', async () => {
+    await using directory = await temporaryDirectory();
+    createRepository(directory.path, {
       'compose.yaml': 'services: { a: { image: "good:1.0" }, b: { image: "good:1.1" } }',
       'deploy/api.Dockerfile': 'FROM other:1\n',
     });
@@ -134,8 +144,9 @@ jobs:
     ]);
   });
 
-  it('rejects an allowlist entry with a licence that is not allowed', () => {
-    using directory = repository({});
+  it('rejects an allowlist entry with a licence that is not allowed', async () => {
+    await using directory = await temporaryDirectory();
+    createRepository(directory.path, {});
     const images = { 'bad:1': { license: 'SSPL-1.0', source: 'https://example.com' } };
     expect(checkImages(directory.path, { ...allowlist, images })).toEqual([
       'bad:1: licence SSPL-1.0 is not allowed',

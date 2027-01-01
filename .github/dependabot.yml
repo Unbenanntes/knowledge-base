@@ -22,3 +22,20 @@ updates:
       # Follows the Node.js version in .node-version.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+  # A new image also needs its entry in scripts/policy/allowlist.json, after checking its licence.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # Follows the Node.js version in .node-version.
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # A new major version needs a data migration.
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']

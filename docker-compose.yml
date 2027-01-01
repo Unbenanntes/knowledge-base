@@ -1,0 +1,101 @@
+# Copyright (c) 2027 Unbenanntes n.e.V.
+# SPDX-License-Identifier: MIT
+
+# Start everything with `pnpm stack`. It creates `.env` with random passwords first.
+# Ports are open on this computer only. The database, search and storage have none.
+name: knowledge-base
+
+x-hardening: &hardening
+  cap_drop: [ALL]
+  read_only: true
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+
+x-healthcheck: &healthcheck
+  interval: 10s
+  timeout: 3s
+  retries: 5
+  start_period: 30s
+  start_interval: 1s
+
+x-service: &service
+  <<: *hardening
+  build: { context: ., target: service }
+  init: true
+  environment: { HOST: 0.0.0.0, PORT: 3000 }
+  healthcheck:
+    <<: *healthcheck
+    test: [CMD, wget, -qO, /dev/null, 'http://127.0.0.1:3000/healthz']
+  tmpfs: [/tmp]
+
+services:
+  web:
+    <<: *service
+    build: { context: ., target: web }
+    environment: { HOSTNAME: 0.0.0.0, PORT: 3000 }
+    ports: ['127.0.0.1:${WEB_PORT:-3000}:3000']
+
+  api:
+    <<: *service
+    command: [node, apps/api/src/main.ts]
+    ports: ['127.0.0.1:${API_PORT:-3001}:3000']
+
+  collab:
+    <<: *service
+    command: [node, apps/collab/src/main.ts]
+    ports: ['127.0.0.1:${COLLAB_PORT:-3002}:3000']
+
+  worker:
+    <<: *service
+    command: [node, apps/worker/src/main.ts]
+
+  postgres:
+    <<: *hardening
+    image: postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    user: postgres
+    environment:
+      POSTGRES_DB: kb
+      POSTGRES_USER: kb
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?start with pnpm stack}
+    healthcheck:
+      <<: *healthcheck
+      # Over TCP: during the first start the server listens on its socket only.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, kb, -d, kb]
+    shm_size: 128mb
+    tmpfs: [/tmp, /var/run/postgresql]
+    volumes: ['postgres:/var/lib/postgresql']
+
+  meilisearch:
+    <<: *hardening
+    image: getmeili/meilisearch:v1.60.2@sha256:b157ba34b1b66bd0a9bfe88a67b50bcd75048a33eea23d5b3a421b42de9fcc64
+    environment:
+      MEILI_ENV: production
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?start with pnpm stack}
+      MEILI_NO_ANALYTICS: 'true'
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, wget, -qO, /dev/null, 'http://127.0.0.1:7700/health']
+    tmpfs: [/tmp]
+    volumes: ['meilisearch:/meili_data']
+
+  storage:
+    <<: *hardening
+    image: versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
+    environment:
+      ROOT_ACCESS_KEY: ${S3_ACCESS_KEY:?start with pnpm stack}
+      ROOT_SECRET_KEY: ${S3_SECRET_KEY:?start with pnpm stack}
+      VGW_BACKEND: posix
+      VGW_BACKEND_ARG: /data
+      VGW_HEALTH: /healthz
+      # The request log holds complete signed links.
+      VGW_QUIET: 'true'
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, wget, -qO, /dev/null, 'http://127.0.0.1:7070/healthz']
+    tmpfs: [/tmp]
+    volumes: ['storage:/data']
+
+volumes:
+  postgres:
+  meilisearch:
+  storage:

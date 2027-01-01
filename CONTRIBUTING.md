@@ -25,7 +25,24 @@ pnpm install
 pnpm check
 ```
 
-`pnpm check` runs what CI runs: formatting, licences, types, lint, tests and the build. `pnpm format` fixes the formatting.
+`pnpm check` runs what the `Checks` job in CI runs: formatting, licences, types, lint, tests and the build. `pnpm format` fixes the formatting.
+
+## Run everything
+
+Needs Docker with Compose.
+
+```bash
+pnpm stack                     # build, start and wait until every service is healthy
+docker compose down            # stop; the data stays
+```
+
+The first start writes random passwords to `.env`. The web client is at http://127.0.0.1:3000, the API at port 3001 and the collaboration server at port 3002; set `WEB_PORT`, `API_PORT` or `COLLAB_PORT` to change them.
+
+## Code rules the checks enforce
+
+- Server code logs through `createLog()` from `@kb/service`, never `console`. Log names of things, not their content.
+- Files are deleted only through `remove()` from `@kb/service`.
+- Tests write only to `temporaryDirectory()` from `@kb/service/testing`.
 
 ## Dependencies
 

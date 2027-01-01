@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseAllDocuments } from 'yaml';
-import type { Allowlist } from './common.ts';
+import { isAllowed, type Allowlist } from './common.ts';
 
 export type Lookup = (name: string, version: string) => Promise<string>;
 
@@ -72,7 +72,7 @@ export async function checkLicenses(
           return `${id}: licence lookup failed, ${String(error)}`;
         }
       }
-      return licenses.includes(license) ? null : `${id}: licence ${license} is not allowed`;
+      return isAllowed(license, licenses) ? null : `${id}: licence ${license} is not allowed`;
     }),
   );
   return problems.filter((problem) => problem !== null);

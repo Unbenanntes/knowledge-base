@@ -9,7 +9,26 @@
     "CC0-1.0",
     "ISC",
     "MIT",
-    "MPL-2.0"
+    "MPL-2.0",
+    "OLDAP-2.8",
+    "PostgreSQL"
   ],
-  "images": {}
+  "images": {
+    "getmeili/meilisearch:v1.60.2@sha256:b157ba34b1b66bd0a9bfe88a67b50bcd75048a33eea23d5b3a421b42de9fcc64": {
+      "license": "MIT AND OLDAP-2.8",
+      "source": "https://github.com/meilisearch/meilisearch/blob/v1.60.2/LICENSE"
+    },
+    "node:24.24.0-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f": {
+      "license": "MIT",
+      "source": "https://github.com/nodejs/node/blob/v24.24.0/LICENSE"
+    },
+    "postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5": {
+      "license": "PostgreSQL",
+      "source": "https://www.postgresql.org/about/licence/"
+    },
+    "versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158": {
+      "license": "Apache-2.0",
+      "source": "https://github.com/versity/versitygw/blob/v1.12.0/LICENSE"
+    }
+  }
 }

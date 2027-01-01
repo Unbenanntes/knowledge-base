@@ -14,11 +14,13 @@
     "format:check": "prettier --check .",
     "lint": "eslint --max-warnings 0 .",
     "policy": "node scripts/policy/check.ts",
+    "stack": "node scripts/create-env.ts && docker compose up --build --detach --wait --wait-timeout 180",
     "test": "vitest run",
     "typecheck": "tsc && pnpm -r run typecheck"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@kb/service": "workspace:*",
     "@types/node": "24.19.5",
     "eslint": "10.17.0",
     "eslint-config-next": "16.5.3",

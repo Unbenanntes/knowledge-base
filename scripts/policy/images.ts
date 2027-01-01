@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { parseAllDocuments } from 'yaml';
-import { listFiles, type Allowlist } from './common.ts';
+import { isAllowed, listFiles, type Allowlist } from './common.ts';
 
 /** Images a Dockerfile pulls: base images, `--from` sources, mounts and the syntax frontend. */
 export function imagesInDockerfile(text: string): string[] {
@@ -68,7 +68,7 @@ function imagesIn(file: string, text: string): string[] {
 
 export function checkImages(root: string, { licenses, images }: Allowlist): string[] {
   const entries = Object.entries(images)
-    .filter(([, { license }]) => !licenses.includes(license))
+    .filter(([, { license }]) => !isAllowed(license, licenses))
     .map(([image, { license }]) => `${image}: licence ${license} is not allowed`);
   const used = listFiles(root).flatMap((file) =>
     imagesIn(file, readFileSync(join(root, file), 'utf8'))
