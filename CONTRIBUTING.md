@@ -15,3 +15,14 @@ The project is at an early stage. Pull requests are limited to collaborators; is
 2. Set `user.email` to your GitHub noreply address.
 3. Branch from the latest `main`. Changes reach `main` only through pull requests, which are squash-merged.
 4. Use short, imperative commit subjects.
+
+## Checks
+
+Needs the Node.js version in `.node-version` and the pnpm version in `package.json`.
+
+```bash
+pnpm install
+pnpm check
+```
+
+`pnpm check` runs what CI runs: formatting, types, lint, tests and the build. `pnpm format` fixes the formatting.
