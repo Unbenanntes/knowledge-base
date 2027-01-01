@@ -45,6 +45,8 @@ services:
       AUTH_SECRET: ${AUTH_SECRET:?start with pnpm stack}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:${WEB_PORT:-3000}}
       ALLOW_PUBLIC_SIGNUP: ${ALLOW_PUBLIC_SIGNUP:-false}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
     depends_on:
       migrate: { condition: service_completed_successfully }
     ports: ['127.0.0.1:${API_PORT:-3001}:3000']

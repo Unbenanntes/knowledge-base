@@ -4,7 +4,21 @@
 import type { FastifyBaseLogger } from 'fastify';
 
 export type AuditEvent =
-  'account_created' | 'sign_in' | 'sign_in_failed' | 'sign_in_locked' | 'sign_out';
+  | 'account_created'
+  | 'invitation_withdrawn'
+  | 'invite_code_changed'
+  | 'member_deactivated'
+  | 'member_reactivated'
+  | 'members_invited'
+  | 'ownership_transferred'
+  | 'password_reset'
+  | 'password_reset_requested'
+  | 'reset_link_created'
+  | 'role_changed'
+  | 'sign_in'
+  | 'sign_in_failed'
+  | 'sign_in_locked'
+  | 'sign_out';
 
 /**
  * Records who did what, as a line with the field `audit`. People appear as their user ID: the log
@@ -13,7 +27,7 @@ export type AuditEvent =
 export function audit(
   log: FastifyBaseLogger,
   event: AuditEvent,
-  fields: Record<string, string | boolean | null>,
+  fields: Record<string, string | number | boolean | null>,
 ): void {
   log.info({ ...fields, audit: event }, 'audit');
 }

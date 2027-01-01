@@ -282,7 +282,7 @@ describe('the audit log', () => {
 
     const userId = body?.userId;
     expect(audited(server.log)).toMatchObject([
-      { audit: 'account_created', userId, firstUser: true },
+      { audit: 'account_created', userId, role: 'ws_owner' },
       { audit: 'sign_in', userId },
       { audit: 'sign_out', userId },
       ...Array.from({ length: 5 }, () => ({ audit: 'sign_in_failed', userId })),

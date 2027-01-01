@@ -3,8 +3,10 @@
 
 import type { Migration } from 'kysely/migration';
 import * as accounts from './0001-accounts.ts';
+import * as members from './0002-members.ts';
 
 /** In order of their names. Never change one that has been released; add another. */
 export const migrations: Record<string, Migration> = {
   '0001-accounts': accounts,
+  '0002-members': members,
 };

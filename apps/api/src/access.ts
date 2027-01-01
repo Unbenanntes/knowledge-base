@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 import type { Auth, Session } from '@kb/auth';
+import { findActor, mayDo, WORKSPACE_ACTIONS, type Actor, type WorkspaceAction } from '@kb/authz';
+import type { Database } from '@kb/db';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
-/** Who may call a route: anyone, or people who are signed in. */
-export type Access = 'public' | 'session';
+/** Who may call a route: anyone, people who are signed in, or people who may do this. */
+export type Access = 'public' | 'session' | WorkspaceAction;
 
 declare module 'fastify' {
   interface FastifyContextConfig {
@@ -14,6 +16,8 @@ declare module 'fastify' {
   interface FastifyRequest {
     /** Read it with sessionOf(). */
     currentSession: Session | null;
+    /** Read it with actorOf(). */
+    currentActor: Actor | null;
   }
 }
 
@@ -26,18 +30,31 @@ export function refuse(
   return reply.code(statusCode).send({ statusCode, code, message });
 }
 
-/** The session of a request to a route with the access `session`. */
+export const forbid = (reply: FastifyReply) =>
+  refuse(reply, 403, 'forbidden', 'You are not allowed to do this');
+
+/** The session of a request to a route that is not public. */
 export function sessionOf(request: FastifyRequest): Session {
   if (!request.currentSession) throw new Error('this route does not require a session');
   return request.currentSession;
 }
 
+/** Who makes a request to a route whose access is a workspace action. */
+export function actorOf(request: FastifyRequest): Actor {
+  if (!request.currentActor) throw new Error('this route does not require a role');
+  return request.currentActor;
+}
+
 /** Checks every request, and that every route added afterwards says who may call it. */
-export function addAccess(app: FastifyInstance, auth: Auth, publicUrl: string): void {
+export function addAccess(app: FastifyInstance, auth: Auth, db: Database, publicUrl: string): void {
   app.decorateRequest('currentSession', null);
+  app.decorateRequest('currentActor', null);
 
   app.addHook('onRoute', ({ method, url, config }) => {
-    if (!config?.access) throw new Error(`${String(method)} ${url} does not say who may call it`);
+    const access = config?.access;
+    if (!access || !(['public', 'session'].includes(access) || access in WORKSPACE_ACTIONS)) {
+      throw new Error(`${String(method)} ${url} does not say who may call it`);
+    }
   });
 
   app.addHook('onRequest', async (request, reply) => {
@@ -55,5 +72,9 @@ export function addAccess(app: FastifyInstance, auth: Auth, publicUrl: string): 
     if (cookies.length > 0) reply.header('set-cookie', cookies);
     if (!session) return refuse(reply, 401, 'signed_out', 'Sign in first');
     request.currentSession = session;
+    if (config.access === 'session') return;
+    const actor = await findActor(db, session.user.id);
+    if (!actor || !config.access || !mayDo(actor.role, config.access)) return forbid(reply);
+    request.currentActor = actor;
   });
 }

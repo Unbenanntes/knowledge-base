@@ -9,6 +9,8 @@ export {
   type Session,
   type SessionResult,
   type SignInResult,
-  type SignUpResult,
 } from './auth.ts';
-export { isStrongPassword, MAX_PASSWORD_LENGTH } from './password.ts';
+export type { Change, Invitation, InviteResult, Member, Refusal } from './members.ts';
+export { createReset } from './password-reset.ts';
+export { hashPassword, isStrongPassword, MAX_PASSWORD_LENGTH } from './password.ts';
+export type { SignUpInput, SignUpOptions, SignUpResult } from './sign-up.ts';

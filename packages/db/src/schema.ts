@@ -6,6 +6,8 @@ import type { ColumnType, Generated } from 'kysely';
 type Timestamp = ColumnType<Date, Date | undefined, Date>;
 
 export type WorkspaceRole = 'ws_owner' | 'ws_admin' | 'ws_member';
+/** There is one owner, so nobody can be invited as one. */
+export type InvitableRole = Exclude<WorkspaceRole, 'ws_owner'>;
 
 /** The tables as the migrations leave them. */
 export interface Tables {
@@ -16,6 +18,7 @@ export interface Tables {
     email: string;
     email_verified: Generated<boolean>;
     image: string | null;
+    deactivated_at: Date | null;
     created_at: Timestamp;
     updated_at: Timestamp;
   };
@@ -55,6 +58,7 @@ export interface Tables {
   workspaces: {
     id: Generated<string>;
     name: string;
+    invite_code: string | null;
     created_at: Timestamp;
   };
   workspace_members: {
@@ -62,6 +66,22 @@ export interface Tables {
     user_id: string;
     role: WorkspaceRole;
     created_at: Timestamp;
+  };
+  invitations: {
+    id: Generated<string>;
+    workspace_id: string;
+    email: string;
+    role: InvitableRole;
+    token_hash: string;
+    created_by: string;
+    created_at: Timestamp;
+    expires_at: Date;
+  };
+  password_resets: {
+    user_id: string;
+    token_hash: string;
+    created_at: Timestamp;
+    expires_at: Date;
   };
   sign_in_attempts: {
     /** SHA-256 of the address, because people also type addresses that have no account. */

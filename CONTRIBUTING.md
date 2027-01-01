@@ -42,10 +42,17 @@ The first start writes random passwords to `.env`; later starts add settings tha
 
 Settings of the API, in the environment or in `.env`:
 
-| Name                  | Meaning                                                                                            |
-| --------------------- | -------------------------------------------------------------------------------------------------- |
-| `PUBLIC_URL`          | Where people open the site. `https://`, except on `localhost`                                      |
-| `ALLOW_PUBLIC_SIGNUP` | `true` lets anybody create an account. Otherwise only the first person can, who owns the workspace |
+| Name                    | Meaning                                                                                                                                                           |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_URL`            | Where people open the site. `https://`, except on `localhost`                                                                                                     |
+| `ALLOW_PUBLIC_SIGNUP`   | `true` lets anybody create an account. Otherwise people need an invitation, except the first one, who owns the workspace                                          |
+| `SMTP_URL`, `MAIL_FROM` | The mail server, such as `smtps://user:password@mail.example.org`, and the plain address that mails come from. Without them, administrators pass links on by hand |
+
+If the owner forgets the password and there is no mail, this prints a link that sets a new one:
+
+```bash
+docker compose exec api node apps/api/src/reset-link.ts owner@example.org
+```
 
 ## Code rules the checks enforce
 
