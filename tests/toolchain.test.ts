@@ -95,7 +95,7 @@ describe('lint', () => {
     ],
     [
       'a conditional React hook',
-      'apps/web/app/page.tsx',
+      'apps/web/app/layout.tsx',
       `import { useState } from 'react';
        export default function Page(props: { on: boolean }) {
          if (props.on) useState(0);
@@ -105,7 +105,7 @@ describe('lint', () => {
     ],
     [
       'a script that blocks rendering',
-      'apps/web/app/page.tsx',
+      'apps/web/app/layout.tsx',
       'export default function Page() { return <script src="/x.js" />; }',
       '@next/next/no-sync-scripts',
     ],

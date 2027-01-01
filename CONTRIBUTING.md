@@ -29,6 +29,13 @@ The tests need Docker: they start a throwaway PostgreSQL.
 
 `pnpm check` runs what the `Checks` job in CI runs: formatting, licences, types, lint, tests and the build. `pnpm format` fixes the formatting.
 
+The browser tests start a second copy of the services with an empty database on ports 3100 to 3102, and delete it afterwards:
+
+```bash
+pnpm exec playwright install --only-shell chromium   # once
+pnpm e2e
+```
+
 ## Run everything
 
 Needs Docker with Compose.

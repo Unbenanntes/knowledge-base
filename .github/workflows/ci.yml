@@ -61,6 +61,10 @@ jobs:
           for port in 3000 3001 3002; do
             curl --fail --silent --show-error --max-time 5 "http://127.0.0.1:$port/healthz"
           done
+      - name: Install the browser
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Use the pages in a browser
+        run: pnpm e2e
       - name: Show the logs
         if: failure()
         run: docker compose ps --all && docker compose logs --no-color
