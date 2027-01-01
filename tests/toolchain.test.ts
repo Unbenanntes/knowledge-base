@@ -109,7 +109,36 @@ describe('lint', () => {
       'export default function Page() { return <script src="/x.js" />; }',
       '@next/next/no-sync-scripts',
     ],
+    ['printing past the log', 'apps/api/src/main.ts', "console.log('x');", 'no-console'],
   ])('rejects %s', async (_, file, source, rule) => {
     expect(await lintErrors(file, source)).toContain(rule);
+  });
+
+  // Only parsed, never run.
+  it.each([
+    `import { rm } from 'node:fs/promises'; await rm('x');`,
+    `import { unlinkSync } from 'fs'; unlinkSync('x');`,
+    `import { promises } from 'node:fs'; await promises.rmdir('x');`,
+    `import fs from 'node:fs'; fs.existsSync('x');`,
+    `import * as fs from 'node:fs'; fs.existsSync('x');`,
+    `const fs = await import('node:fs'); fs.rmSync('x');`,
+    `const fs = await import('node:fs'); fs['rmSync']('x');`,
+    `const { rm } = await import('node:fs/promises'); await rm('x');`,
+    `import { mkdtempDisposableSync } from 'node:fs'; mkdtempDisposableSync('x');`,
+    `import { execFileSync } from 'node:child_process'; execFileSync('rm', ['x']);`,
+    `import { execSync } from 'node:child_process'; execSync('rm x');`,
+    `import { rimraf } from 'rimraf'; await rimraf('x');`,
+  ])('rejects deleting directly: %s', async (source) => {
+    const rules = await lintErrors('apps/api/src/main.ts', source);
+    expect(rules.some((rule) => rule?.startsWith('no-restricted-'))).toBe(true);
+  });
+
+  it('accepts remove() and other file access', async () => {
+    const source = `import { readFile } from 'node:fs/promises';
+import { remove } from '@kb/service';
+await readFile('x');
+await remove('x');
+`;
+    expect(await lintErrors('apps/api/src/main.ts', source)).toEqual([]);
   });
 });

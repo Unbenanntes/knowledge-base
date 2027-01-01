@@ -1,0 +1,18 @@
+{
+  "name": "@kb/service",
+  "description": "What every server process shares: logging, health, start and stop, safe deletion",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "fastify": "5.12.10",
+    "pino": "10.4.0"
+  }
+}

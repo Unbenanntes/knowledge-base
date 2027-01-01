@@ -41,3 +41,26 @@ jobs:
         run: pnpm build
       - name: No tool changed a tracked file
         run: git diff --exit-code
+
+  containers:
+    name: Containers
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          cache: true
+          require-lockfile: true
+      - name: Build and start everything until it is healthy
+        run: pnpm stack
+      - name: Reach the published services
+        run: |
+          for port in 3000 3001 3002; do
+            curl --fail --silent --show-error --max-time 5 "http://127.0.0.1:$port/healthz"
+          done
+      - name: Show the logs
+        if: failure()
+        run: docker compose ps --all && docker compose logs --no-color

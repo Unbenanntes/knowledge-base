@@ -1,0 +1,14 @@
+# Everything stays out of the build context unless it is listed here.
+*
+!apps
+!packages
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+**/.env*
+**/.next
+**/next-env.d.ts
+**/node_modules
+**/tests
+**/*.tsbuildinfo

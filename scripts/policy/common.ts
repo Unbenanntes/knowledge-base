@@ -6,10 +6,17 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export interface Allowlist {
-  /** SPDX expressions, compared as written in the package. */
+  /** SPDX expressions, compared as written in the package. See isAllowed(). */
   licenses: string[];
   /** Image references exactly as used, tag included. */
   images: Record<string, { license: string; source: string }>;
+}
+
+/** All parts of `A AND B` must be on the list. Anything more complex must be listed as written. */
+export function isAllowed(license: string, licenses: string[]): boolean {
+  return (
+    licenses.includes(license) || license.split(' AND ').every((part) => licenses.includes(part))
+  );
 }
 
 export function readAllowlist(): Allowlist {
