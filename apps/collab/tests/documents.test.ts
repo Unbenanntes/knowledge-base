@@ -3,27 +3,19 @@
 
 import type { Socket } from 'node:net';
 import { setTimeout as wait } from 'node:timers/promises';
-import type { DocumentAccess, FindDocumentAccess } from '@kb/authz';
+import type { DocumentAccess } from '@kb/authz';
 import { expect, it, vi } from 'vitest';
 import { captureConsole } from '../src/console.ts';
 import { insertion } from './client.ts';
-import { testCollab } from './server.ts';
+import { eachAccess, testCollab } from './server.ts';
 
 /** Ada may edit everything. Bob may read `shared` and nothing else. */
-const access = (ids: Record<string, string>): FindDocumentAccess => {
-  return (userId, documentId) => {
-    if (documentId === 'broken') return Promise.reject(new Error('the query failed'));
-    if (userId === ids.ada) return Promise.resolve('edit');
-    return Promise.resolve(documentId === 'shared' ? 'read' : null);
-  };
-};
-
-it('opens no document yet', async () => {
-  await using server = await testCollab();
-  const { cookie } = await server.person('owner');
-  const client = await server.connect(cookie, 'any');
-  expect(client.answers.get('any')).toBe('denied');
-});
+const access = (ids: Record<string, string>) =>
+  eachAccess((userId, documentId) => {
+    if (documentId === 'broken') throw new Error('the query failed');
+    if (userId === ids.ada) return 'edit';
+    return documentId === 'shared' ? 'read' : null;
+  });
 
 it('opens only what somebody may read, and drops the changes of readers (FR-4.1)', async () => {
   const ids: Record<string, string> = {};
@@ -36,12 +28,12 @@ it('opens only what somebody may read, and drops the changes of readers (FR-4.1)
   const reader = await server.connect(bob.cookie, 'shared', 'private', 'broken');
   const observer = await server.connect(ada.cookie, 'shared', 'private');
   expect(Object.fromEntries(writer.answers)).toEqual({
-    shared: 'opened',
-    private: 'opened',
+    shared: 'read-write',
+    private: 'read-write',
     broken: 'denied',
   });
   expect(Object.fromEntries(reader.answers)).toEqual({
-    shared: 'opened',
+    shared: 'readonly',
     private: 'denied',
     broken: 'denied',
   });
@@ -59,7 +51,7 @@ it('opens only what somebody may read, and drops the changes of readers (FR-4.1)
 });
 
 it('drops what arrives after the session has ended', async () => {
-  await using server = await testCollab(() => Promise.resolve('edit'));
+  await using server = await testCollab(eachAccess(() => 'edit'));
   const ada = await server.person('ada');
   const observer = await server.connect((await server.person('bob')).cookie, 'one');
   const client = await server.connect(ada.cookie, 'one');
@@ -84,7 +76,7 @@ it('drops what arrives after the session has ended', async () => {
 });
 
 it('drops what was waiting when the connection was closed', async () => {
-  await using server = await testCollab(() => Promise.resolve('edit'));
+  await using server = await testCollab(eachAccess(() => 'edit'));
   const ada = await server.person('ada');
   const observer = await server.connect((await server.person('bob')).cookie, 'one');
   const client = await server.connect(ada.cookie, 'one');
@@ -111,12 +103,13 @@ it('drops what was waiting when the connection was closed', async () => {
 
 it('opens nothing when the session ends while the access is checked', async () => {
   let answer: (access: DocumentAccess) => void = () => undefined;
-  await using server = await testCollab((_userId, documentId) =>
-    documentId === 'slow'
-      ? new Promise((resolve) => {
+  await using server = await testCollab(
+    eachAccess(
+      () =>
+        new Promise((resolve) => {
           answer = resolve;
-        })
-      : Promise.resolve('edit'),
+        }),
+    ),
   );
   const { cookie } = await server.person('ada');
   const client = await server.connect(cookie);

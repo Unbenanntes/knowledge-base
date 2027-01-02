@@ -110,6 +110,20 @@ export interface Tables {
     user_id: string;
     space_id: string;
   };
+  documents: {
+    id: Generated<string>;
+    space_id: string;
+    /** Null: at the top of the space. */
+    parent_id: string | null;
+    /** A key between those of the neighbours. Only documents with the same parent compare. */
+    position: string;
+    title: string;
+    created_by: string;
+    created_at: Timestamp;
+    deleted_at: Date | null;
+    /** The document that somebody deleted: this one, or one above it. */
+    deleted_with: string | null;
+  };
   sign_in_attempts: {
     /** SHA-256 of the address, because people also type addresses that have no account. */
     email_hash: string;

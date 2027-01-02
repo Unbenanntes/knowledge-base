@@ -6,7 +6,7 @@ import { findActor } from '@kb/authz';
 import { describe, expect, it, vi } from 'vitest';
 import { SIGNED_OUT } from '../src/app.ts';
 import type { Client } from './client.ts';
-import { testCollab } from './server.ts';
+import { eachAccess, testCollab } from './server.ts';
 
 const LIMIT = 5000;
 
@@ -75,7 +75,7 @@ describe('the handshake', () => {
 
 describe('a session that ends while it is connected (FR-1.1)', () => {
   it('cuts off all connections of a deactivated person, and nobody else', async () => {
-    await using server = await testCollab(() => Promise.resolve('edit'));
+    await using server = await testCollab(eachAccess(() => 'edit'));
     const owner = await server.person('owner');
     const ada = await server.person('ada');
     const other = await server.connect(owner.cookie, 'one');
@@ -178,7 +178,7 @@ describe('a session that ends while it is connected (FR-1.1)', () => {
 });
 
 it('closes the connections and stops when the service stops', async () => {
-  await using server = await testCollab(() => Promise.resolve('edit'));
+  await using server = await testCollab(eachAccess(() => 'edit'));
   const { cookie } = await server.person('owner');
   const client = await server.connect(cookie, 'one');
   const startedAt = performance.now();

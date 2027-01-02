@@ -17,7 +17,7 @@ it('allows each role exactly what PRD 3.1 says', () => {
       ),
     ]),
   );
-  const member = ['people.read', 'spaces.list', 'spaces.create'];
+  const member = ['people.read', 'spaces.list', 'spaces.create', 'trash.list'];
   const admin = [
     ...member,
     'members.read',
