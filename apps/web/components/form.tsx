@@ -18,14 +18,18 @@ export function Problem({ failure }: { failure: Failure | null }) {
 export function Form({
   action,
   submit,
+  done,
   children,
 }: {
   action: (fields: Record<string, string>) => Promise<Failure | null>;
   submit: string;
+  /** What to say afterwards if the form stays on the page. */
+  done?: string;
   children: ReactNode;
 }) {
   const [failure, setFailure] = useState<Failure | null>(null);
   const [isBusy, setBusy] = useState(false);
+  const [isDone, setDone] = useState(false);
 
   const onSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -37,7 +41,9 @@ export function Form({
     );
     setBusy(true);
     setFailure(null);
-    setFailure(await action(fields));
+    const result = await action(fields);
+    setFailure(result);
+    setDone(!result);
     setBusy(false);
   };
   return (
@@ -45,12 +51,16 @@ export function Form({
       onSubmit={(event) => {
         void onSubmit(event);
       }}
+      onInput={() => {
+        setDone(false);
+      }}
     >
       {children}
       <Problem failure={failure} />
       <button className="primary" disabled={isBusy}>
         {submit}
       </button>
+      {done && <p role="status">{isDone && done}</p>}
     </form>
   );
 }
@@ -72,6 +82,48 @@ export function Field({ label, hint, ...input }: FieldProps) {
         </p>
       )}
     </div>
+  );
+}
+
+/** One of several options, each with an explanation. */
+export function Choices({
+  legend,
+  name,
+  options,
+  value,
+  onChange,
+}: {
+  legend: string;
+  name: string;
+  options: { value: string; label: string; hint: string }[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  return (
+    <fieldset className="options">
+      <legend>{legend}</legend>
+      {options.map((option) => (
+        <div key={option.value}>
+          <input
+            id={`${id}-${option.value}`}
+            type="radio"
+            name={name}
+            required
+            value={option.value}
+            checked={option.value === value}
+            aria-describedby={`${id}-${option.value}-hint`}
+            onChange={() => {
+              onChange(option.value);
+            }}
+          />
+          <label htmlFor={`${id}-${option.value}`}>{option.label}</label>
+          <p className="hint" id={`${id}-${option.value}-hint`}>
+            {option.hint}
+          </p>
+        </div>
+      ))}
+    </fieldset>
   );
 }
 

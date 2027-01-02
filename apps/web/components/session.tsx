@@ -48,7 +48,7 @@ export function Session({ children }: { children: ReactNode }) {
           退出
         </button>
       </header>
-      <main className="page">{children}</main>
+      {children}
     </SessionContext>
   );
 }

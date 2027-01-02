@@ -26,6 +26,49 @@ export interface Invitation {
   expiresAt: string;
 }
 
+export type SpaceRole = 'admin' | 'editor' | 'commenter' | 'viewer';
+
+export interface SpaceSettings {
+  name: string;
+  icon: string | null;
+  description: string | null;
+  visibility: 'private' | 'public';
+  /** What everybody else may do in a public space. */
+  defaultRole: 'viewer' | 'editor';
+}
+
+export interface Space extends SpaceSettings {
+  id: string;
+  role: SpaceRole;
+  isMember: boolean;
+  isPinned: boolean;
+  isArchived: boolean;
+}
+
+export interface Person {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export interface SpaceMember extends Person {
+  /** Null: joined without one, and has the default role. */
+  role: SpaceRole | null;
+  deactivatedAt: string | null;
+}
+
+export interface OrphanedSpace {
+  id: string;
+  name: string;
+  members: SpaceMember[];
+}
+
+export interface TreeNode {
+  id: string;
+  parentId: string | null;
+  title: string;
+}
+
 export interface Options {
   signUp: { firstUser: boolean; open: boolean; inviteCode: boolean };
   mail: boolean;
@@ -39,7 +82,7 @@ export interface Failure {
 
 export type Result<T> = { ok: true; data: T } | Failure;
 
-type Method = 'DELETE' | 'GET' | 'POST' | 'PUT';
+type Method = 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT';
 
 /** Calls the API. It never throws: every failure has a code for messageOf(). */
 export async function call<T = null>(
@@ -70,6 +113,8 @@ const MESSAGES: Record<string, string> = {
   deactivated: '这个账号已停用。如需恢复，请联系工作区管理员。',
   email_taken: '这个邮箱已有账号，请直接登录。',
   forbidden: '你没有权限做这项操作。',
+  has_admin: '这个空间已经有管理员了。请刷新页面。',
+  last_admin: '空间至少要有一名管理员。请先指定另一位管理员。',
   link_invalid: '链接或邀请码无效：可能已用过、已过期或已更换。请向管理员要一个新的。',
   no_mail: '系统没有配置邮件。请联系工作区管理员，由他们生成重置链接。',
   not_found: '找不到这一项，可能已被别人删除。请刷新页面。',

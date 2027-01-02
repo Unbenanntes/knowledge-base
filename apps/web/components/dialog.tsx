@@ -3,7 +3,9 @@
 
 'use client';
 
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import type { Failure } from '../lib/api.ts';
+import { Problem } from './form.tsx';
 
 /** A modal dialog. It is open as long as it is rendered. */
 export function Dialog({
@@ -17,7 +19,9 @@ export function Dialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
-  useEffect(() => {
+  // Not useEffect(): that cleans up when the dialog is gone from the page already, and then the
+  // browser does not put the focus back to where it was.
+  useLayoutEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
     return () => {
@@ -41,5 +45,45 @@ export function Dialog({
       </div>
       {children}
     </dialog>
+  );
+}
+
+/** Asks before something is done. `action` closes the dialog itself, or returns the failure. */
+export function Confirm({
+  title,
+  confirm,
+  action,
+  onClose,
+  children,
+}: {
+  title: string;
+  confirm: string;
+  action: () => Promise<Failure | null>;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const [isBusy, setBusy] = useState(false);
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <p>{children}</p>
+      <Problem failure={failure} />
+      <div className="actions">
+        <button
+          className="danger"
+          disabled={isBusy}
+          onClick={() => {
+            setBusy(true);
+            void action().then((result) => {
+              setFailure(result);
+              setBusy(false);
+            });
+          }}
+        >
+          {confirm}
+        </button>
+        <button onClick={onClose}>取消</button>
+      </div>
+    </Dialog>
   );
 }
