@@ -69,6 +69,22 @@ export interface TreeNode {
   title: string;
 }
 
+export interface Document extends TreeNode {
+  spaceId: string;
+  /** Whether it is in the recycle bin. */
+  isDeleted: boolean;
+}
+
+/** What somebody deleted at once. */
+export interface TrashEntry {
+  id: string;
+  spaceId: string;
+  title: string;
+  deletedAt: string;
+  /** How many documents below it went with it. */
+  descendants: number;
+}
+
 export interface Options {
   signUp: { firstUser: boolean; open: boolean; inviteCode: boolean };
   mail: boolean;
@@ -110,6 +126,7 @@ export async function call<T = null>(
 
 const MESSAGES: Record<string, string> = {
   bad_request: '有一项填写不正确，请检查后再试。',
+  cycle: '不能把文档移到它自己的下级。',
   deactivated: '这个账号已停用。如需恢复，请联系工作区管理员。',
   email_taken: '这个邮箱已有账号，请直接登录。',
   forbidden: '你没有权限做这项操作。',
@@ -121,6 +138,7 @@ const MESSAGES: Record<string, string> = {
   offline: '连接不上服务器。请检查网络后再试。',
   sign_up_closed: '注册需要邀请。请向工作区管理员要邀请链接。',
   signed_out: '登录已失效，请重新登录。',
+  tree_changed: '目录刚被别人改动，这次操作没有完成。请看一下现在的目录，再试一次。',
   weak_password: '密码至少 8 个字符，并且同时包含字母和数字。',
   wrong_credentials: '邮箱或密码不正确。',
 };

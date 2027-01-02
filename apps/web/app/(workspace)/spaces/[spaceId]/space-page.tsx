@@ -7,16 +7,19 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Confirm } from '../../../../components/dialog.tsx';
-import { DocumentList } from '../../../../components/document-list.tsx';
+import { DocumentLinks } from '../../../../components/document-links.tsx';
+import { NewDocument } from '../../../../components/new-document.tsx';
 import { Problem } from '../../../../components/form.tsx';
 import { useUser } from '../../../../components/session.tsx';
 import { SpaceIcon } from '../../../../components/space-icon.tsx';
 import { useSpaces } from '../../../../components/spaces.tsx';
+import { useFreshTree } from '../../../../components/trees.tsx';
 import { WithSpace } from '../../../../components/with-space.tsx';
 import { call, type Failure, type Space } from '../../../../lib/api.ts';
 import {
   DEFAULT_ROLE_NAMES,
   mayArchive,
+  mayEdit,
   mayLeave,
   mayManage,
   SPACE_ROLE_NAMES,
@@ -40,6 +43,7 @@ function SpaceView({ space }: { space: Space }) {
   const [isLeaving, setLeaving] = useState(false);
   const { id, name, description, visibility, isMember, isPinned, isArchived } = space;
   const address = `/spaces/${id}` as const;
+  useFreshTree(id);
 
   const change = async (method: 'POST' | 'PUT', action: string, body?: object) => {
     const result = await call(method, `${address}/${action}`, body);
@@ -80,7 +84,8 @@ function SpaceView({ space }: { space: Space }) {
       {isArchived && <p>这个空间已归档，内容只能查看。</p>}
       <section>
         <h2>文档</h2>
-        <DocumentList spaceId={id} />
+        <DocumentLinks spaceId={id} parentId={null} empty="还没有文档。" />
+        {mayEdit(space) && <NewDocument spaceId={id} />}
       </section>
       {isLeaving && (
         <Confirm

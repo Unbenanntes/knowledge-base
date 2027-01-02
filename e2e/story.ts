@@ -72,3 +72,34 @@ export const checkLook = async (page: Page, name: string) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.setViewportSize({ width: 1280, height: 800 });
 };
+
+export const sidebar = (page: Page) => page.getByRole('navigation', { name: '空间' });
+export const inSidebar = (page: Page, name: string) =>
+  sidebar(page).getByRole('link', { name, exact: true });
+
+/** Calls the API as the person at this page. */
+export const callApi = (page: Page, method: string, path: string, body?: object) =>
+  page.evaluate(
+    async ([method, path, body]) => {
+      const response = await fetch(`/api${path}`, {
+        method,
+        ...(body && { body, headers: { 'content-type': 'application/json' } }),
+      });
+      const text = await response.text();
+      return { status: response.status, data: (text ? JSON.parse(text) : null) as unknown };
+    },
+    [method, path, body && JSON.stringify(body)] as const,
+  );
+
+/** Signs in `ada` or somebody with the usual password. */
+export const enter = async (page: Page, { name, email }: typeof ada) => {
+  await signIn(page, email, email === ada.email ? ADAS_PASSWORD : PASSWORD);
+  await expect(page.getByRole('heading', { name: `${name}，你好` })).toBeVisible();
+};
+
+export const enterElsewhere = async (browser: Browser, person: typeof ada) => {
+  const page = await newPerson(browser);
+  const reports = watch(page);
+  await enter(page, person);
+  return { page, reports };
+};

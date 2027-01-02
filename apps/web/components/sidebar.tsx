@@ -4,22 +4,25 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, usePathname } from 'next/navigation';
 import { useId, useState } from 'react';
 import type { Space } from '../lib/api.ts';
-import { useOpen } from '../lib/use-open.ts';
-import { DocumentList } from './document-list.tsx';
+import { mayEdit } from '../lib/roles.ts';
+import { DocumentTree } from './document-tree.tsx';
 import { Problem } from './form.tsx';
 import { NewSpace } from './new-space.tsx';
-import { useUser } from './session.tsx';
 import { SpaceIcon } from './space-icon.tsx';
 import { useSpaces } from './spaces.tsx';
+import { useFolds } from './trees.tsx';
 
 export function Sidebar() {
   const { data, failure } = useSpaces();
-  const [open, toggle] = useOpen(`kb:open-spaces:${useUser().id}`);
+  const { open, setOpen } = useFolds();
+  const pathname = usePathname();
   // Only on narrow screens. On wide ones the list is always there.
-  const [isShown, setShown] = useState(false);
+  // It folds again when another page opens.
+  const [shownAt, setShownAt] = useState<string | null>(null);
+  const isShown = shownAt === pathname;
   const id = useId();
   const current = useParams<{ spaceId?: string }>().spaceId;
 
@@ -32,21 +35,18 @@ export function Sidebar() {
             aria-label={`${space.name}的文档`}
             aria-expanded={open.has(space.id)}
             onClick={() => {
-              toggle(space.id);
+              setOpen(space.id, !open.has(space.id));
             }}
           />
           <Link
             href={`/spaces/${space.id}`}
             aria-current={space.id === current ? 'page' : undefined}
-            onClick={() => {
-              setShown(false);
-            }}
           >
             <SpaceIcon space={space} />
             <span className="entry-name">{space.name}</span>
           </Link>
         </div>
-        {open.has(space.id) && <DocumentList spaceId={space.id} />}
+        {open.has(space.id) && <DocumentTree space={space} />}
       </li>
     ));
   const active = data?.filter(({ isArchived }) => !isArchived) ?? [];
@@ -61,7 +61,7 @@ export function Sidebar() {
         aria-expanded={isShown}
         aria-controls={id}
         onClick={() => {
-          setShown(!isShown);
+          setShownAt(isShown ? null : pathname);
         }}
       >
         空间列表
@@ -84,6 +84,15 @@ export function Sidebar() {
             <summary>已归档</summary>
             <ul aria-label="已归档">{entries(archived)}</ul>
           </details>
+        )}
+        {data?.some(mayEdit) && (
+          <Link
+            className="trash-link"
+            href="/trash"
+            aria-current={pathname === '/trash' ? 'page' : undefined}
+          >
+            回收站
+          </Link>
         )}
       </div>
     </nav>

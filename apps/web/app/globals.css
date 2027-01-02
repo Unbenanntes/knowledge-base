@@ -540,20 +540,186 @@ form .primary {
   rotate: 45deg;
 }
 
-.documents {
-  margin: 0;
+/* The documents below a space */
+
+.tree {
+  padding: 0 0 0.75rem 1.25rem;
+}
+
+.tree li {
+  position: relative;
+}
+
+.tree .indented {
+  padding-left: 1rem;
+}
+
+.tree .document a {
+  gap: 0;
+  min-height: 2rem;
+}
+
+.fold-space {
+  flex: none;
+  width: 1.5rem;
+}
+
+.document .fold {
+  width: 1.5rem;
+  min-height: 2rem;
+}
+
+.more {
+  flex: none;
+  width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--quiet);
+}
+
+/* With a mouse, only where it points. Others always see it. */
+@media (hover: hover) {
+  .more {
+    opacity: 0;
+  }
+
+  .document:hover .more,
+  .more:focus-visible {
+    opacity: 1;
+  }
+}
+
+.tree button:not(.fold, .more) {
+  min-height: 2rem;
+  margin: 0.25rem 0 0 1.5rem;
+  padding: 0 0.625rem;
+  font-size: 0.875rem;
+}
+
+.dragged {
+  opacity: 0.5;
+}
+
+li[data-drop='inside'] > .document {
+  background: var(--paper);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+/* A line of ink where the document would go. */
+li[data-drop='before']::before,
+li[data-drop='after']::after {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: var(--ink);
+  content: '';
+  pointer-events: none;
+}
+
+li[data-drop='before']::before {
+  top: -1px;
+}
+
+li[data-drop='after']::after {
+  bottom: -1px;
+}
+
+.trash-link {
+  display: block;
+  margin-top: 1rem;
+  padding: 0.5rem;
+  border-radius: 4px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.trash-link:hover,
+.trash-link[aria-current] {
+  background: var(--paper);
+}
+
+.trash-link[aria-current] {
+  font-weight: 600;
+}
+
+/* Documents */
+
+.path {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.path li:not(:last-child)::after {
+  margin-inline: 0.5rem;
+  color: var(--quiet);
+  content: '/' / '';
+}
+
+.document-title {
+  overflow-wrap: anywhere;
+}
+
+textarea.document-title {
+  display: block;
+  field-sizing: content;
+  min-height: 0;
+  width: calc(100% + 1rem + 2px);
+  margin: 0 calc(-0.5rem - 1px) 1.5rem;
+  padding: 0 0.5rem;
+  border-color: transparent;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  resize: none;
+}
+
+textarea.document-title:hover {
+  border-color: var(--line);
+}
+
+textarea.document-title::placeholder {
+  color: var(--quiet);
+}
+
+.page section > .hint {
+  margin-bottom: 1rem;
+}
+
+.document-links {
+  margin: 0 0 1rem;
   padding-left: 1.25rem;
   overflow-wrap: anywhere;
 }
 
-.sidebar li > .documents,
-.sidebar li > .hint {
-  margin: 0;
-  padding: 0.25rem 0.5rem 0.5rem 2.625rem;
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 1rem;
 }
 
-.sidebar .documents .documents {
-  padding: 0 0 0 1rem;
+.filter select {
+  width: auto;
+  max-width: 100%;
+}
+
+.with {
+  margin-left: 0.5rem;
+  color: var(--quiet);
+  font-weight: 400;
+}
+
+td .actions {
+  justify-content: flex-end;
 }
 
 @media (width < 56rem) {
