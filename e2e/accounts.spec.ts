@@ -1,47 +1,21 @@
 // Copyright (c) 2027 Unbenanntes n.e.V.
 // SPDX-License-Identifier: MIT
 
-import { AxeBuilder } from '@axe-core/playwright';
-import { expect, test as base, type Browser, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { WebSocket } from 'ws';
+import {
+  ada,
+  ADAS_PASSWORD,
+  checkLook,
+  newPerson,
+  owner,
+  PASSWORD,
+  signIn,
+  test,
+  watch,
+} from './story.ts';
 
-const PASSWORD = 'correct horse 1';
-const owner = { name: '林墨', email: 'owner@example.org' };
-const ada = { name: 'Ada 王', email: 'ada@example.org' };
-
-/** Fails a test when the browser reports something, such as a blocked script or an exception. */
-const watch = (page: Page) => {
-  const reports: string[] = [];
-  page.on('pageerror', ({ message }) => reports.push(message));
-  page.on('console', (message) => {
-    // Refused requests are part of the tests. What they look like is checked there.
-    const isRefusal = message.text().startsWith('Failed to load resource');
-    if (['error', 'warning'].includes(message.type()) && !isRefusal) reports.push(message.text());
-  });
-  return reports;
-};
-
-const test = base.extend<{ quiet: undefined }>({
-  quiet: [
-    async ({ page }, use) => {
-      const reports = watch(page);
-      await use(undefined);
-      expect(reports).toEqual([]);
-    },
-    { auto: true },
-  ],
-});
 test.describe.configure({ mode: 'serial' });
-
-/** Somebody else, at another computer. */
-const newPerson = async (browser: Browser) => (await browser.newContext()).newPage();
-
-const signIn = async (page: Page, email: string, password = PASSWORD) => {
-  await page.goto('/sign-in');
-  await page.getByLabel('邮箱').fill(email);
-  await page.getByLabel('密码', { exact: true }).fill(password);
-  await page.getByRole('button', { name: '登录' }).click();
-};
 
 const openMembers = async (page: Page) => {
   await signIn(page, owner.email);
@@ -69,34 +43,6 @@ const connect = async (page: Page) => {
 };
 
 const copied = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
-
-/** WCAG 2.2 AA as far as a program can tell, in both colour schemes, and no sideways scrolling. */
-const checkLook = async (page: Page, name: string) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme });
-    for (const width of [1280, 360]) {
-      await page.setViewportSize({ width, height: 800 });
-      const { violations } = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-        .analyze();
-      expect
-        .soft(violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)]))
-        .toEqual([]);
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect.soft(overflow, `${name} at ${String(width)} px`).toBe(0);
-      if (process.env.SCREENSHOTS) {
-        await page.screenshot({
-          path: `${process.env.SCREENSHOTS}/${name}-${colorScheme}-${String(width)}.png`,
-        });
-      }
-    }
-  }
-  await page.emulateMedia({ colorScheme: 'light' });
-  await page.setViewportSize({ width: 1280, height: 800 });
-};
 
 test('the first person creates the workspace (FR-1.1)', async ({ page }) => {
   await page.goto('/');
@@ -187,18 +133,18 @@ test('a reset link sets a new password (FR-1.1)', async ({ page, browser }) => {
   await checkLook(other, 'forgot-password');
   await other.goto(link);
   await checkLook(other, 'reset-password');
-  await other.getByLabel('设置密码').fill('another horse 2');
+  await other.getByLabel('设置密码').fill(ADAS_PASSWORD);
   await other.getByRole('button', { name: '设置新密码' }).click();
   await expect(other.getByRole('heading', { name: '新密码已生效' })).toBeVisible();
   await signIn(other, ada.email);
   await expect(other.getByText('邮箱或密码不正确。')).toBeVisible();
-  await signIn(other, ada.email, 'another horse 2');
+  await signIn(other, ada.email, ADAS_PASSWORD);
   await expect(other.getByRole('heading', { name: ada.name })).toBeVisible();
 });
 
 test('roles and deactivation (FR-1.1, FR-1.2)', async ({ page, browser }) => {
   const other = await newPerson(browser);
-  await signIn(other, ada.email, 'another horse 2');
+  await signIn(other, ada.email, ADAS_PASSWORD);
   await expect(other.getByRole('heading', { name: ada.name })).toBeVisible();
 
   await openMembers(page);
@@ -233,14 +179,14 @@ test('roles and deactivation (FR-1.1, FR-1.2)', async ({ page, browser }) => {
 
   await other.goto('/');
   await expect(other).toHaveURL('/sign-in');
-  await signIn(other, ada.email, 'another horse 2');
+  await signIn(other, ada.email, ADAS_PASSWORD);
   await expect(other.getByText('这个账号已停用。如需恢复')).toBeVisible();
   await checkLook(other, 'sign-in');
 
   await page.getByRole('button', { name: `管理 ${ada.name}` }).click();
   await page.getByRole('button', { name: '恢复账号' }).click();
   await expect(page.getByRole('button', { name: '停用账号' })).toBeVisible();
-  await signIn(other, ada.email, 'another horse 2');
+  await signIn(other, ada.email, ADAS_PASSWORD);
   await expect(other.getByRole('heading', { name: ada.name })).toBeVisible();
 });
 
@@ -317,7 +263,7 @@ test('a link can be copied by hand where the browser blocks the clipboard', asyn
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', { value: undefined });
   });
-  await signIn(page, ada.email, 'another horse 2');
+  await signIn(page, ada.email, ADAS_PASSWORD);
   await page.getByRole('link', { name: '成员', exact: true }).click();
   await page.getByRole('button', { name: '邀请成员' }).click();
   await page.getByLabel('邮箱').fill('eve@example.org');

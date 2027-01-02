@@ -3,8 +3,8 @@
 
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { call, type Failure, type Result } from './api.ts';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { call, type Failure } from './api.ts';
 
 export interface Resource<T> {
   data: T | null;
@@ -18,16 +18,19 @@ export function useResource<T>(path: string): Resource<T> {
     data: null,
     failure: null,
   });
-  const show = useCallback((result: Result<T>) => {
+  const latest = useRef(0);
+  const reload = useCallback(async () => {
+    latest.current += 1;
+    const request = latest.current;
+    const result = await call<T>('GET', path);
+    // An older answer that comes late must not replace a newer one.
+    if (request !== latest.current) return;
     setState((last) =>
       result.ok ? { data: result.data, failure: null } : { data: last.data, failure: result },
     );
-  }, []);
-  const reload = useCallback(async () => {
-    show(await call<T>('GET', path));
-  }, [path, show]);
+  }, [path]);
   useEffect(() => {
-    void call<T>('GET', path).then(show);
-  }, [path, show]);
+    void reload();
+  }, [reload]);
   return { ...state, reload };
 }
