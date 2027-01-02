@@ -4,10 +4,13 @@
 'use client';
 
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { Failure } from '../lib/api.ts';
 import { Problem } from './form.tsx';
 
-/** A modal dialog. It is open as long as it is rendered. */
+/**
+ * A modal dialog. It is open as long as it is rendered, and looks the same wherever it is opened.
+ */
 export function Dialog({
   title,
   onClose,
@@ -28,7 +31,7 @@ export function Dialog({
       dialog?.close();
     };
   }, []);
-  return (
+  return createPortal(
     <dialog
       ref={ref}
       aria-labelledby={id}
@@ -44,7 +47,8 @@ export function Dialog({
         </button>
       </div>
       {children}
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }
 

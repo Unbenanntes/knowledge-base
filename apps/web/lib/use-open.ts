@@ -15,26 +15,35 @@ function read(key: string): ReadonlySet<string> {
   }
 }
 
+export interface Folds {
+  /** The IDs of what is unfolded. */
+  open: ReadonlySet<string>;
+  setOpen: (id: string, isOpen: boolean) => void;
+}
+
 /**
- * Which items of a list are unfolded. This browser remembers it. Only for components that the
- * server does not render.
+ * Which items are unfolded. This browser remembers it. Only for components that the server does
+ * not render.
  */
-export function useOpen(key: string): [ReadonlySet<string>, (id: string) => void] {
-  const [open, setOpen] = useState(() => read(key));
-  const toggle = useCallback(
-    (id: string) => {
-      // Another tab may have changed it.
-      const next = new Set(read(key));
-      if (open.has(id)) next.delete(id);
-      else next.add(id);
-      setOpen(next);
+export function useOpen(key: string): Folds {
+  const [open, setAll] = useState(() => read(key));
+  const setOpen = useCallback(
+    (id: string, isOpen: boolean) => {
+      const change = (ids: ReadonlySet<string>) => {
+        const next = new Set(ids);
+        if (isOpen) next.add(id);
+        else next.delete(id);
+        return next;
+      };
+      setAll(change);
       try {
-        localStorage.setItem(key, JSON.stringify([...next]));
+        // Another tab may have changed it as well.
+        localStorage.setItem(key, JSON.stringify([...change(read(key))]));
       } catch {
         // It is not remembered then.
       }
     },
-    [key, open],
+    [key],
   );
-  return [open, toggle];
+  return { open, setOpen };
 }

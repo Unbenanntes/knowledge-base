@@ -1,17 +1,19 @@
 // Copyright (c) 2027 Unbenanntes n.e.V.
 // SPDX-License-Identifier: MIT
 
-import { expect, type Browser, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import {
   ada,
-  ADAS_PASSWORD,
+  callApi,
   checkLook,
+  enter,
+  enterElsewhere,
+  inSidebar,
   newPerson,
   owner,
   PASSWORD,
-  signIn,
+  sidebar,
   test,
-  watch,
 } from './story.ts';
 
 test.describe.configure({ mode: 'serial' });
@@ -20,36 +22,6 @@ const su = { name: '苏晴', email: 'su@example.org' };
 const DESIGN = '设计组';
 const NOTES = '读书笔记';
 let designAddress = '';
-
-const sidebar = (page: Page) => page.getByRole('navigation', { name: '空间' });
-const inSidebar = (page: Page, name: string) =>
-  sidebar(page).getByRole('link', { name, exact: true });
-
-/** Calls the API as the person at this page. */
-const callApi = (page: Page, method: string, path: string, body?: object) =>
-  page.evaluate(
-    async ([method, path, body]) => {
-      const response = await fetch(`/api${path}`, {
-        method,
-        ...(body && { body, headers: { 'content-type': 'application/json' } }),
-      });
-      const text = await response.text();
-      return { status: response.status, data: (text ? JSON.parse(text) : null) as unknown };
-    },
-    [method, path, body && JSON.stringify(body)] as const,
-  );
-
-const enter = async (page: Page, { name, email }: typeof ada) => {
-  await signIn(page, email, email === ada.email ? ADAS_PASSWORD : PASSWORD);
-  await expect(page.getByRole('heading', { name: `${name}，你好` })).toBeVisible();
-};
-
-const enterElsewhere = async (browser: Browser, person: typeof ada) => {
-  const page = await newPerson(browser);
-  const reports = watch(page);
-  await enter(page, person);
-  return { page, reports };
-};
 
 const openSettings = async (page: Page, name: string) => {
   await inSidebar(page, name).click();
@@ -254,14 +226,16 @@ test('spaces can be pinned and unfolded in the sidebar (FR-2.1)', async ({ page,
   await callApi(page, 'POST', `${designAddress}/documents`, { parentId });
   await page.reload();
 
-  const names = sidebar(page).locator('.entry-name');
+  const names = sidebar(page).locator('a[href^="/spaces/"] .entry-name');
   await expect(names).toHaveText(['Aaa', DESIGN]);
   const fold = sidebar(page).getByRole('button', { name: `${DESIGN}的文档` });
   await expect(fold).toHaveAttribute('aria-expanded', 'false');
   await expect(sidebar(page).getByText('楷体')).toHaveCount(0);
   await fold.click();
-  const titles = sidebar(page).getByRole('listitem').filter({ hasText: '字体' }).last();
-  await expect(titles.getByRole('listitem')).toHaveText(['楷体', '无标题']);
+  await expect(inSidebar(page, '楷体')).toHaveCount(0);
+  await sidebar(page).getByRole('button', { name: '字体的子文档' }).click();
+  await expect(inSidebar(page, '楷体')).toBeVisible();
+  await expect(inSidebar(page, '无标题')).toBeVisible();
 
   await inSidebar(page, DESIGN).click();
   await page.getByRole('button', { name: '置顶' }).click();
@@ -275,10 +249,16 @@ test('spaces can be pinned and unfolded in the sidebar (FR-2.1)', async ({ page,
 
   // Pinning is for one person, and folding for one browser.
   const { page: elsewhere } = await enterElsewhere(browser, ada);
-  await expect(elsewhere.locator('.entry-name')).toHaveText([DESIGN, 'Aaa']);
+  await expect(sidebar(elsewhere).locator('a[href^="/spaces/"] .entry-name')).toHaveText([
+    DESIGN,
+    'Aaa',
+  ]);
   await expect(sidebar(elsewhere).getByText('楷体')).toHaveCount(0);
   const { page: other } = await enterElsewhere(browser, owner);
-  await expect(other.locator('.entry-name')).toHaveText(['Aaa', DESIGN]);
+  await expect(sidebar(other).locator('a[href^="/spaces/"] .entry-name')).toHaveText([
+    'Aaa',
+    DESIGN,
+  ]);
 
   await fold.click();
   await expect(sidebar(page).getByText('楷体')).toHaveCount(0);

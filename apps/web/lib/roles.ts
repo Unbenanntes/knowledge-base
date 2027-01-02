@@ -29,6 +29,10 @@ export const DEFAULT_ROLE_NAMES: Record<SpaceSettings['defaultRole'], string> = 
 };
 
 export const mayManage = ({ role }: Space): boolean => role === 'admin';
+/** Also covers moving documents, and putting them into the recycle bin and back. */
+export const mayEdit = ({ role, isArchived }: Space): boolean =>
+  !isArchived && (role === 'editor' || role === 'admin');
+export const mayPurge = (space: Space): boolean => mayManage(space) && !space.isArchived;
 export const mayArchive = (user: User, space: Space): boolean =>
   mayManage(space) || (space.visibility === 'public' && isAdmin(user.role));
 /** Nobody may leave a public space to get back more rights than an administrator gave them. */

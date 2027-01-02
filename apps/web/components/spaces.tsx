@@ -8,6 +8,7 @@ import type { Space } from '../lib/api.ts';
 import { load } from '../lib/load.ts';
 import { useResource, type Resource } from '../lib/use-resource.ts';
 import { Sidebar } from './sidebar.tsx';
+import { TreesProvider, useTrees } from './trees.tsx';
 
 const SpacesContext = createContext<Resource<Space[]> | null>(null);
 
@@ -19,18 +20,28 @@ export function useSpaces(): Resource<Space[]> {
 }
 
 /** The frame of every page for people who are signed in: the spaces beside the page. */
-export function Spaces({ children }: { children: ReactNode }) {
+export const Spaces = ({ children }: { children: ReactNode }) => (
+  <TreesProvider>
+    <Frame>{children}</Frame>
+  </TreesProvider>
+);
+
+function Frame({ children }: { children: ReactNode }) {
+  const trees = useTrees();
   const spaces = useResource<Space[]>('/spaces');
   const { reload, failure } = spaces;
   const isSignedOut = failure?.code === 'signed_out';
   useEffect(() => {
-    // Others add people to spaces as well.
-    const onFocus = () => void reload();
+    // Others change spaces and documents as well.
+    const onFocus = () => {
+      void reload();
+      trees.reloadAll();
+    };
     addEventListener('focus', onFocus);
     return () => {
       removeEventListener('focus', onFocus);
     };
-  }, [reload]);
+  }, [reload, trees]);
   useEffect(() => {
     if (isSignedOut) load('/sign-in');
   }, [isSignedOut]);
