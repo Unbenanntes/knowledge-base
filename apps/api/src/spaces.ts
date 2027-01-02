@@ -2,9 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import {
-  findSpaceAccess,
   gainsByLeaving,
-  mayInSpace,
   spacesFor,
   type Actor,
   type SpaceAccess,
@@ -12,6 +10,7 @@ import {
 } from '@kb/authz';
 import type { Database, DefaultSpaceRole, SpaceRole, SpaceVisibility } from '@kb/db';
 import { sql } from 'kysely';
+import { inLockedSpace, lockSpace } from './locked.ts';
 
 export interface SpaceSettings {
   name: string;
@@ -55,13 +54,9 @@ const toColumns = ({ defaultRole, ...rest }: Partial<SpaceSettings>) => ({
   ...(defaultRole && { default_role: defaultRole }),
 });
 
-/**
- * Each change checks the permission itself, while the space is locked: the one of the request can
- * be out of date by then.
- */
 export function createSpaces(db: Database) {
   const change = (
-    { userId }: Actor,
+    actor: Actor,
     spaceId: string,
     action: SpaceAction,
     make: (
@@ -69,16 +64,9 @@ export function createSpaces(db: Database) {
       access: SpaceAccess,
     ) => Promise<Exclude<SpaceChange['status'], 'done'> | null>,
   ): Promise<SpaceChange> =>
-    db.transaction().execute(async (transaction) => {
-      await lock(transaction, spaceId);
-      const access = await findSpaceAccess(transaction, userId, spaceId);
-      if (!access) return { status: 'not_found' };
-      if (!mayInSpace(access, action)) return { status: 'forbidden' };
-      return { status: (await make(transaction, access)) ?? 'done' };
-    });
-
-  const lock = (transaction: Database, spaceId: string) =>
-    transaction.selectFrom('spaces').select('id').where('id', '=', spaceId).forUpdate().execute();
+    inLockedSpace(db, actor, spaceId, action, async (transaction, access) => ({
+      status: (await make(transaction, access)) ?? 'done',
+    }));
 
   const activeAdmins = (connection: Database) =>
     connection
@@ -322,7 +310,7 @@ export function createSpaces(db: Database) {
     /** PRD 3.2: the owner of the workspace appoints somebody for a space like that. */
     assignAdmin: ({ workspaceId }: Actor, spaceId: string, userId: string): Promise<SpaceChange> =>
       db.transaction().execute(async (transaction) => {
-        await lock(transaction, spaceId);
+        await lockSpace(transaction, spaceId);
         const space = await transaction
           .selectFrom('spaces')
           .select('id')

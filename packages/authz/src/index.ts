@@ -1,9 +1,18 @@
 // Copyright (c) 2027 Unbenanntes n.e.V.
 // SPDX-License-Identifier: MIT
 
-export { findDocumentAccess, type DocumentAccess, type FindDocumentAccess } from './document.ts';
+export {
+  findDocument,
+  findDocumentAccess,
+  mayWithDocument,
+  type DocumentAccess,
+  type DocumentInSpace,
+  type DocumentRequest,
+  type FindDocumentAccess,
+} from './document.ts';
 export {
   findSpaceAccess,
+  findSpaceIds,
   gainsByLeaving,
   mayInSpace,
   SPACE_ACTIONS,

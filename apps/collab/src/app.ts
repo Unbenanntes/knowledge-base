@@ -4,7 +4,7 @@
 import { STATUS_CODES, type IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { setTimeout as wait } from 'node:timers/promises';
-import { Hocuspocus } from '@hocuspocus/server';
+import { Hocuspocus, type Connection } from '@hocuspocus/server';
 import { createAuth, watchSessions, type AuthConfig, type Session } from '@kb/auth';
 import { findDocumentAccess, type FindDocumentAccess } from '@kb/authz';
 import { connect } from '@kb/db';
@@ -29,20 +29,28 @@ const refusal = () => new Error();
 interface Guest {
   sessionId: string;
   userId: string;
-  /** Set before the socket closes, because messages can still be waiting. */
   isGone: boolean;
   close: (code: number, reason: string) => void;
 }
 
-/** Adds the WebSocket to a server. Every document that somebody opens is checked on its own. */
+interface Context {
+  guest: Guest;
+}
+
+/**
+ * Adds the WebSocket to a server. Every document that somebody opens is checked on its own, and
+ * again every two seconds while it is open.
+ */
 export function addCollab(
   app: FastifyInstance,
   { databaseUrl, authSecret, publicUrl }: AuthConfig,
-  findAccess: FindDocumentAccess = findDocumentAccess,
+  customAccess?: FindDocumentAccess,
 ): void {
   const db = connect(databaseUrl, (error) => {
     app.log.error({ err: error }, 'lost a database connection');
   });
+  const findAccess: FindDocumentAccess =
+    customAccess ?? ((requests) => findDocumentAccess(db, requests));
   const auth = createAuth({
     db,
     secret: authSecret,
@@ -65,6 +73,24 @@ export function addCollab(
     onRevoked: (sessionIds) => {
       closeAll(SIGNED_OUT, 'signed_out', sessionIds);
     },
+    alsoCheck: async () => {
+      const connections = [...documents.documents.values()].flatMap((document) =>
+        document.getConnections(),
+      ) as Connection<Context>[];
+      const access = await findAccess(
+        connections.map(({ context, document }) => ({
+          userId: context.guest.userId,
+          documentId: document.name,
+        })),
+      );
+      for (const [index, connection] of connections.entries()) {
+        if (access[index] === (connection.readOnly ? 'read' : 'edit')) continue;
+        // The client can open the document again, and gets what it may have now.
+        connection.close({ code: 1000, reason: 'access_changed' });
+        const { userId } = connection.context.guest;
+        app.log.info({ userId, documentId: connection.document.name }, 'closed a document');
+      }
+    },
     onUnknown: () => {
       closeAll(TRY_AGAIN, 'sessions_unknown');
     },
@@ -73,18 +99,20 @@ export function addCollab(
     },
   });
 
-  const documents = new Hocuspocus<{ guest: Guest }>({
+  const documents = new Hocuspocus<Context>({
     quiet: true,
     async onAuthenticate({ context: { guest }, documentName, connectionConfig }) {
-      const access = await findAccess(guest.userId, documentName).catch((error: unknown) => {
+      const request = { userId: guest.userId, documentId: documentName };
+      const [access] = await findAccess([request]).catch((error: unknown) => {
         app.log.error({ err: error }, 'cannot check the access to a document');
-        return null;
+        return [];
       });
       if (!access) throw refusal();
       connectionConfig.readOnly = access !== 'edit';
     },
-    beforeHandleMessage({ context: { guest } }) {
-      return guest.isGone ? Promise.reject(refusal()) : Promise.resolve();
+    beforeHandleMessage({ connection, document }) {
+      // Messages can still be waiting when the document or the whole socket is closed.
+      return document.hasConnection(connection) ? Promise.resolve() : Promise.reject(refusal());
     },
   });
 

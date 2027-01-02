@@ -116,6 +116,20 @@ export async function testServer(options: Partial<Config> = {}) {
       });
       return String(body?.id);
     },
+    /** Creates a document and returns its ID. */
+    async document(
+      cookie: string,
+      spaceId: string,
+      title = 'Document',
+      parentId: string | null = null,
+    ): Promise<string> {
+      const { status, body } = await call('POST', `/api/spaces/${spaceId}/documents`, {
+        cookie,
+        body: { title, parentId },
+      });
+      if (status !== 201) throw new Error(`could not create a document: ${String(status)}`);
+      return String(body?.id);
+    },
     setSpaceRole: (space_id: string, user_id: string, role: SpaceRole | null) =>
       database.db
         .insertInto('space_members')

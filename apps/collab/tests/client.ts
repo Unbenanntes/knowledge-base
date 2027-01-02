@@ -11,6 +11,7 @@ import * as Y from 'yjs';
 const SYNC = 0;
 const AUTH = 2;
 const UPDATE = 2;
+const CLOSE = 7;
 const DENIED = 1;
 
 function frame(document: string, write: (encoder: encoding.Encoder) => void): Uint8Array {
@@ -34,7 +35,9 @@ export function insertion(document: string, text: string): Uint8Array {
 export class Client {
   readonly socket: WebSocket;
   /** The answers to open(), by document. */
-  readonly answers = new Map<string, 'denied' | 'opened'>();
+  readonly answers = new Map<string, 'denied' | 'readonly' | 'read-write'>();
+  /** The documents that the server closed, with the reason. */
+  readonly closedDocuments: [document: string, reason: string][] = [];
   readonly #documents = new Map<string, Y.Doc>();
   closed: { code: number; at: number } | null = null;
 
@@ -46,8 +49,10 @@ export class Client {
       const type = decoding.readVarUint(decoder);
       if (type === AUTH) {
         const isDenied = decoding.readVarUint(decoder) === DENIED;
-        this.answers.set(document, isDenied ? 'denied' : 'opened');
+        const scope = decoding.readVarString(decoder) as 'readonly' | 'read-write';
+        this.answers.set(document, isDenied ? 'denied' : scope);
       }
+      if (type === CLOSE) this.closedDocuments.push([document, decoding.readVarString(decoder)]);
       if (type === SYNC && decoding.readVarUint(decoder) === UPDATE) {
         const doc = this.#documents.get(document) ?? new Y.Doc();
         this.#documents.set(document, doc);

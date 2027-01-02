@@ -5,7 +5,7 @@ import { createServer as createTcpServer, connect as connectTcp, type Socket } f
 import type { AddressInfo } from 'node:net';
 import { Writable } from 'node:stream';
 import { createAuth } from '@kb/auth';
-import type { FindDocumentAccess } from '@kb/authz';
+import type { DocumentAccess, FindDocumentAccess } from '@kb/authz';
 import { testDatabase } from '@kb/db/testing';
 import { createLog, createServer } from '@kb/service';
 import { expect, vi } from 'vitest';
@@ -56,6 +56,14 @@ async function createCable(target: URL) {
     },
   };
 }
+
+/** Answers each request on its own. */
+export const eachAccess =
+  (
+    find: (userId: string, documentId: string) => DocumentAccess | Promise<DocumentAccess>,
+  ): FindDocumentAccess =>
+  (requests) =>
+    Promise.all(requests.map(async ({ userId, documentId }) => find(userId, documentId)));
 
 export interface Person {
   id: string;

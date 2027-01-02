@@ -8,6 +8,7 @@ export const WORKSPACE_ACTIONS = {
   'people.read': 'ws_member',
   'spaces.list': 'ws_member',
   'spaces.create': 'ws_member',
+  'trash.list': 'ws_member',
   'members.read': 'ws_admin',
   'members.invite': 'ws_admin',
   'members.deactivate': 'ws_admin',

@@ -47,6 +47,14 @@ it('allows one owner per workspace', async () => {
   await expect(own(users[1]?.id ?? '').execute()).rejects.toThrow('workspace_has_one_owner');
 });
 
+it('orders documents by bytes in every language', async () => {
+  await using database = await testDatabase();
+  const { rows } = await sql`
+    select collation_name from information_schema.columns
+    where table_name = 'documents' and column_name = 'position'`.execute(database.db);
+  expect(rows).toEqual([{ collation_name: 'C' }]);
+});
+
 it('announces every deleted session, also when its user is deleted', async () => {
   await using database = await testDatabase();
   const { db } = database;

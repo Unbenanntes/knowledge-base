@@ -35,12 +35,14 @@ const ROUTES = [
   ['GET', '/api/people', SESSION],
   ['GET', '/api/spaces', SESSION],
   ['POST', '/api/spaces', SESSION],
+  ['GET', '/api/trash', SESSION],
   ['GET', '/api/orphaned-spaces', OWNER],
   ['POST', '/api/orphaned-spaces/:spaceId/admin', OWNER],
 ] as const;
 
 /** The same for what happens in a space, by the role there. Everybody here is a `ws_member`. */
 const READERS = ['viewer', 'commenter', 'editor', 'admin'];
+const WRITERS = ['editor', 'admin'];
 const MANAGERS = ['admin'];
 const SPACE_ROUTES = [
   ['GET', '/api/spaces/:spaceId', READERS],
@@ -52,6 +54,15 @@ const SPACE_ROUTES = [
   ['GET', '/api/spaces/:spaceId/members', MANAGERS],
   ['PUT', '/api/spaces/:spaceId/members/:userId', MANAGERS],
   ['DELETE', '/api/spaces/:spaceId/members/:userId', MANAGERS],
+  ['GET', '/api/spaces/:spaceId/documents', READERS],
+  ['POST', '/api/spaces/:spaceId/documents', WRITERS],
+  ['DELETE', '/api/spaces/:spaceId/trash', MANAGERS],
+  ['GET', '/api/documents/:documentId', READERS],
+  ['PATCH', '/api/documents/:documentId', WRITERS],
+  ['PUT', '/api/documents/:documentId/place', WRITERS],
+  ['DELETE', '/api/documents/:documentId', WRITERS],
+  ['POST', '/api/trash/:documentId/restore', WRITERS],
+  ['DELETE', '/api/trash/:documentId', MANAGERS],
 ] as const;
 
 it('knows every route', async () => {
@@ -72,9 +83,11 @@ it('refuses to add a route that does not say who may call it', async () => {
   await using server = await testServer();
   const message = 'does not say who may call it';
   expect(() => server.app.get('/api/forgotten', () => 'x')).toThrow(message);
-  // Nobody could tell which space is meant.
+  // Nobody could tell which space or document is meant.
   const config = { access: 'documents.read' } as const;
-  expect(() => server.app.get('/api/other', { config }, () => 'x')).toThrow(message);
+  for (const url of ['/api/other', '/api/other/:id', '/api/other/:spaceIds']) {
+    expect(() => server.app.get(url, { config }, () => 'x')).toThrow(message);
+  }
 });
 
 it('lets exactly the right people call every route', async () => {
@@ -119,17 +132,31 @@ it('lets exactly the right people call every route of a space', async () => {
   for (const [method, url, allowed] of SPACE_ROUTES) {
     for (const [who, cookie] of Object.entries(people)) {
       const isLeaving = url.endsWith('/leave');
-      const path = url.replace(':spaceId', space).replace(':userId', randomUUID());
+      const document = await server.document(owner.cookie, space);
+      const isInTrash = url.startsWith('/api/trash/');
+      if (isInTrash) {
+        await server.call('DELETE', `/api/documents/${document}`, { cookie: owner.cookie });
+      }
+      const path = url
+        .replace(':spaceId', space)
+        .replace(':documentId', document)
+        .replace(':userId', randomUUID());
       const { status, body } = await server.call(method, path, {
         cookie,
         // Fields that do not exist, so that nothing changes.
-        ...(['PUT', 'PATCH'].includes(method) && { body: { wrong: true } }),
+        ...((['PUT', 'PATCH'].includes(method) || url.endsWith('/documents')) &&
+          method !== 'GET' && { body: { wrong: true } }),
       });
-      const refused = body?.code === 'signed_out' || body?.code === 'forbidden';
+      const mayRead = READERS.includes(who);
+      // For those who may not use the recycle bin, what is in it is gone.
+      const refused =
+        body?.code === 'signed_out' ||
+        body?.code === 'forbidden' ||
+        (isInTrash && mayRead && body?.code === 'not_found');
       expect(refused, `${who}: ${method} ${url} gave ${String(status)}`).toBe(
         !(allowed as readonly string[]).includes(who),
       );
-      if (refused) expect(status).toBe(who === 'nobody' ? 401 : 403);
+      if (refused) expect(status).toBe(who === 'nobody' ? 401 : isInTrash && mayRead ? 404 : 403);
       if (isLeaving && !refused) {
         const { id } = await server.userOf(cookie);
         await server.setSpaceRole(space, id, who as SpaceRole);
@@ -139,7 +166,7 @@ it('lets exactly the right people call every route of a space', async () => {
       (
         await server.call(
           method,
-          url.replace(':spaceId', randomUUID()).replace(':userId', randomUUID()),
+          url.replaceAll(/:\w+/g, () => randomUUID()),
           { cookie: owner.cookie, ...(['PUT', 'PATCH'].includes(method) && { body: {} }) },
         )
       ).status,

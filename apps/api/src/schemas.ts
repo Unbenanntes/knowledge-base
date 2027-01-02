@@ -12,7 +12,9 @@ export const singleLine = (maxLength: number) => ({
   maxLength,
   pattern: '^[^\\p{Cc}]*[^\\p{Cc}\\s][^\\p{Cc}]*$',
 });
-/** The same, but it can have several lines. */
+/** One line that can also be empty. */
+export const title = { type: 'string', maxLength: 200, pattern: '^[^\\p{Cc}]*$' };
+/** At least one visible character, but it can have several lines. */
 export const text = (maxLength: number) => ({
   type: 'string',
   maxLength,
@@ -20,6 +22,7 @@ export const text = (maxLength: number) => ({
 });
 export const name = singleLine(100);
 export const uuid = { type: 'string', format: 'uuid' };
+export const uuidOrNull = { type: ['string', 'null'], format: 'uuid' };
 /** One emoji as the Unicode standard recommends it, also one that consists of several. */
 export const isEmoji = (value: string): boolean => /^\p{RGI_Emoji}$/v.test(value);
 export const invitableRole = { enum: ['ws_admin', 'ws_member'] };

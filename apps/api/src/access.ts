@@ -4,9 +4,11 @@
 import type { Auth, Session } from '@kb/auth';
 import {
   findActor,
+  findDocument,
   findSpaceAccess,
   mayDo,
   mayInSpace,
+  mayWithDocument,
   SPACE_ACTIONS,
   WORKSPACE_ACTIONS,
   type Actor,
@@ -18,7 +20,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
 /**
  * Who may call a route: anyone, people who are signed in, or people who may do this. What somebody
- * may do in a space is checked for the space in the address, `:spaceId`.
+ * may do in a space is checked for the space or the document in the address, `:spaceId` or
+ * `:documentId`.
  */
 export type Access = 'public' | 'session' | WorkspaceAction | SpaceAction;
 
@@ -60,10 +63,28 @@ export function actorOf(request: FastifyRequest): Actor {
   return request.currentActor;
 }
 
-const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const isSpaceAction = (access: string): access is SpaceAction => access in SPACE_ACTIONS;
 const isWorkspaceAction = (access: string): access is WorkspaceAction =>
   access in WORKSPACE_ACTIONS;
+
+/** Whether somebody may do it in the space or with the document in the address. */
+async function checkTarget(
+  db: Database,
+  userId: string,
+  { spaceId, documentId }: { spaceId?: string; documentId?: string },
+  action: SpaceAction,
+): Promise<'allowed' | 'forbidden' | 'not_found'> {
+  if (documentId === undefined) {
+    const space = await findSpaceAccess(db, userId, spaceId ?? '');
+    if (!space) return 'not_found';
+    return mayInSpace(space, action) ? 'allowed' : 'forbidden';
+  }
+  const document = await findDocument(db, userId, documentId);
+  if (!document) return 'not_found';
+  if (mayWithDocument(document, action)) return 'allowed';
+  // For the readers of the space, a document in the recycle bin is gone.
+  return document.isDeleted && mayInSpace(document, 'documents.read') ? 'not_found' : 'forbidden';
+}
 
 /** Checks every request, and that every route added afterwards says who may call it. */
 export function addAccess(app: FastifyInstance, auth: Auth, db: Database, publicUrl: string): void {
@@ -77,7 +98,7 @@ export function addAccess(app: FastifyInstance, auth: Auth, db: Database, public
       !(
         ['public', 'session'].includes(access) ||
         isWorkspaceAction(access) ||
-        (isSpaceAction(access) && url.includes('/:spaceId'))
+        (isSpaceAction(access) && /\/:(?:space|document)Id(?:\/|$)/.test(url))
       )
     ) {
       throw new Error(`${String(method)} ${url} does not say who may call it`);
@@ -103,10 +124,9 @@ export function addAccess(app: FastifyInstance, auth: Auth, db: Database, public
     const actor = await findActor(db, session.user.id);
     if (!actor || !config.access) return forbid(reply);
     if (isSpaceAction(config.access)) {
-      const { spaceId = '' } = request.params as { spaceId?: string };
-      const space = UUID.test(spaceId) ? await findSpaceAccess(db, actor.userId, spaceId) : null;
-      if (!space) return refuseMissing(reply);
-      if (!mayInSpace(space, config.access)) return forbid(reply);
+      const result = await checkTarget(db, actor.userId, request.params as object, config.access);
+      if (result === 'not_found') return refuseMissing(reply);
+      if (result === 'forbidden') return forbid(reply);
     } else if (!mayDo(actor.role, config.access)) return forbid(reply);
     request.currentActor = actor;
   });

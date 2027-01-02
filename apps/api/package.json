@@ -14,6 +14,7 @@
     "@kb/db": "workspace:*",
     "@kb/service": "workspace:*",
     "fastify": "5.12.10",
+    "fractional-indexing": "4.0.0",
     "kysely": "0.29.10",
     "nodemailer": "11.4.1"
   },

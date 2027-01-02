@@ -5,6 +5,9 @@ import type { FastifyBaseLogger } from 'fastify';
 
 export type AuditEvent =
   | 'account_created'
+  | 'document_deleted'
+  | 'document_purged'
+  | 'document_restored'
   | 'invitation_withdrawn'
   | 'invite_code_changed'
   | 'member_deactivated'
@@ -26,7 +29,8 @@ export type AuditEvent =
   | 'space_joined'
   | 'space_left'
   | 'space_member_removed'
-  | 'space_member_set';
+  | 'space_member_set'
+  | 'trash_emptied';
 
 /**
  * Records who did what, as a line with the field `audit`. People appear as their user ID: the log

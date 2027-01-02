@@ -52,7 +52,7 @@ const openMembers = async (page: Page) => {
 /** Opens the connection for editing with the cookies of a browser. */
 const connect = async (page: Page) => {
   const cookies = await page.context().cookies();
-  const socket = new WebSocket('ws://localhost:3102/collab', {
+  const socket = new WebSocket(`ws://localhost:${process.env.COLLAB_PORT ?? '3102'}/collab`, {
     origin: new URL(page.url()).origin,
     headers: { cookie: cookies.map(({ name, value }) => `${name}=${value}`).join('; ') },
   });

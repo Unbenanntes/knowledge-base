@@ -15,6 +15,8 @@ export interface SessionWatchOptions {
   /** The IDs of the sessions in use. */
   openSessions: () => Iterable<string>;
   onRevoked: (sessionIds: ReadonlySet<string>) => void;
+  /** Runs each time all sessions have been checked. If it fails, nobody can say what is valid. */
+  alsoCheck?: () => Promise<void>;
   /** Nobody can say any more which sessions are valid. Treat all of them as revoked. */
   onUnknown: () => void;
   /** Called once when the database stops answering, not for every attempt. */
@@ -30,12 +32,19 @@ export interface SessionWatch {
 /**
  * Reports sessions that end while they are in use. The database announces each one that is
  * deleted. Asking for all of them every two seconds also finds the ones that expired, and the ones
- * whose announcement was lost.
+ * whose announcement was lost. What else has to stay valid can be checked at the same time.
  */
 export function watchSessions(options: SessionWatchOptions): SessionWatch {
-  const { databaseUrl, openSessions, onRevoked, onUnknown, onError } = options;
+  const { databaseUrl, openSessions, onRevoked, alsoCheck, onUnknown, onError } = options;
   const stop = new AbortController();
   const pause = (ms: number) => wait(ms, undefined, { signal: stop.signal }).catch(() => undefined);
+  const inTime = (check: Promise<void>) =>
+    Promise.race([
+      check,
+      wait(QUERY_MS, undefined, { ref: false }).then(() => {
+        throw new Error('the check takes too long');
+      }),
+    ]);
   let isCurrent = false;
   let isFailing = false;
   let deadline: NodeJS.Timeout | undefined;
@@ -47,6 +56,10 @@ export function watchSessions(options: SessionWatchOptions): SessionWatch {
       'select id from sessions where id = any($1::uuid[]) and expires_at > now()',
       [ids],
     );
+    const valid = new Set(rows.map(({ id }) => id));
+    const ended = new Set(ids.filter((id) => !valid.has(id)));
+    if (ended.size > 0) onRevoked(ended);
+    if (alsoCheck) await inTime(alsoCheck());
     isCurrent = true;
     isFailing = false;
     clearTimeout(deadline);
@@ -57,9 +70,6 @@ export function watchSessions(options: SessionWatchOptions): SessionWatch {
       },
       MAX_UNCHECKED_MS - (performance.now() - startedAt),
     );
-    const valid = new Set(rows.map(({ id }) => id));
-    const ended = new Set(ids.filter((id) => !valid.has(id)));
-    if (ended.size > 0) onRevoked(ended);
   };
 
   /** Listens and sweeps on one connection until something fails. */

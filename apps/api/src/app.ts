@@ -6,8 +6,10 @@ import { connect } from '@kb/db';
 import type { FastifyInstance } from 'fastify';
 import { addAccess } from './access.ts';
 import type { Config } from './config.ts';
+import { createDocuments } from './documents.ts';
 import { createMailer } from './mail.ts';
 import { addAuthRoutes } from './routes/auth.ts';
+import { addDocumentRoutes } from './routes/documents.ts';
 import { addMemberRoutes } from './routes/members.ts';
 import { addSpaceRoutes } from './routes/spaces.ts';
 import { createSpaces } from './spaces.ts';
@@ -34,4 +36,5 @@ export function addApi(app: FastifyInstance, config: Config): void {
   addAuthRoutes(app, { auth, db, mailer, publicUrl });
   addMemberRoutes(app, { auth, mailer, publicUrl });
   addSpaceRoutes(app, createSpaces(db));
+  addDocumentRoutes(app, createDocuments(db));
 }

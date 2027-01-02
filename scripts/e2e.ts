@@ -2,15 +2,17 @@
 // SPDX-License-Identifier: MIT
 
 // Starts a second copy of the services with an empty database, runs the browser tests against it
-// and deletes it again. Arguments go to Playwright.
+// and deletes it again. Arguments go to Playwright. It takes three ports from E2E_PORT on: Docker
+// Desktop says nothing if another program has one, and then the pages cannot be reached.
 import { spawnSync } from 'node:child_process';
 
+const port = Number(process.env.E2E_PORT ?? 3100);
 const env = {
   ...process.env,
-  WEB_PORT: '3100',
-  API_PORT: '3101',
-  COLLAB_PORT: '3102',
-  PUBLIC_URL: 'http://localhost:3100',
+  WEB_PORT: String(port),
+  API_PORT: String(port + 1),
+  COLLAB_PORT: String(port + 2),
+  PUBLIC_URL: `http://localhost:${String(port)}`,
   // Whatever `.env` says, these tests start without mail and with sign-up by invitation.
   ALLOW_PUBLIC_SIGNUP: 'false',
   SMTP_URL: '',
