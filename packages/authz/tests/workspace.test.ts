@@ -17,11 +17,18 @@ it('allows each role exactly what PRD 3.1 says', () => {
       ),
     ]),
   );
-  const admin = ['members.read', 'members.invite', 'members.deactivate', 'members.reset_password'];
+  const member = ['people.read', 'spaces.list', 'spaces.create'];
+  const admin = [
+    ...member,
+    'members.read',
+    'members.invite',
+    'members.deactivate',
+    'members.reset_password',
+  ];
   expect(allowed).toEqual({
-    ws_owner: [...admin, 'members.change_role', 'workspace.transfer'],
+    ws_owner: [...admin, 'members.change_role', 'workspace.transfer', 'spaces.assign_admin'],
     ws_admin: admin,
-    ws_member: [],
+    ws_member: member,
   });
 });
 

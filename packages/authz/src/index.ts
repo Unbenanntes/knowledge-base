@@ -3,6 +3,15 @@
 
 export { findDocumentAccess, type DocumentAccess, type FindDocumentAccess } from './document.ts';
 export {
+  findSpaceAccess,
+  gainsByLeaving,
+  mayInSpace,
+  SPACE_ACTIONS,
+  spacesFor,
+  type SpaceAccess,
+  type SpaceAction,
+} from './space.ts';
+export {
   findActor,
   mayAssign,
   mayDo,

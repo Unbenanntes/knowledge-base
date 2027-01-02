@@ -9,6 +9,8 @@ import type { Config } from './config.ts';
 import { createMailer } from './mail.ts';
 import { addAuthRoutes } from './routes/auth.ts';
 import { addMemberRoutes } from './routes/members.ts';
+import { addSpaceRoutes } from './routes/spaces.ts';
+import { createSpaces } from './spaces.ts';
 
 /** Adds everything the API does to a server. */
 export function addApi(app: FastifyInstance, config: Config): void {
@@ -31,4 +33,5 @@ export function addApi(app: FastifyInstance, config: Config): void {
   addAccess(app, auth, db, publicUrl);
   addAuthRoutes(app, { auth, db, mailer, publicUrl });
   addMemberRoutes(app, { auth, mailer, publicUrl });
+  addSpaceRoutes(app, createSpaces(db));
 }

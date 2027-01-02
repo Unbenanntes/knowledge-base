@@ -18,7 +18,15 @@ export type AuditEvent =
   | 'sign_in'
   | 'sign_in_failed'
   | 'sign_in_locked'
-  | 'sign_out';
+  | 'sign_out'
+  | 'space_admin_assigned'
+  | 'space_archived'
+  | 'space_changed'
+  | 'space_created'
+  | 'space_joined'
+  | 'space_left'
+  | 'space_member_removed'
+  | 'space_member_set';
 
 /**
  * Records who did what, as a line with the field `audit`. People appear as their user ID: the log

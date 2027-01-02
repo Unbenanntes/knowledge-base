@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { randomUUID } from 'node:crypto';
+import type { SpaceRole } from '@kb/db';
 import { describe, expect, it } from 'vitest';
 import { testServer } from './server.ts';
 
@@ -31,6 +32,26 @@ const ROUTES = [
   ['POST', '/api/members/:id/reset-link', ADMINS],
   ['PUT', '/api/members/:id/role', OWNER],
   ['POST', '/api/members/:id/transfer-ownership', OWNER],
+  ['GET', '/api/people', SESSION],
+  ['GET', '/api/spaces', SESSION],
+  ['POST', '/api/spaces', SESSION],
+  ['GET', '/api/orphaned-spaces', OWNER],
+  ['POST', '/api/orphaned-spaces/:spaceId/admin', OWNER],
+] as const;
+
+/** The same for what happens in a space, by the role there. Everybody here is a `ws_member`. */
+const READERS = ['viewer', 'commenter', 'editor', 'admin'];
+const MANAGERS = ['admin'];
+const SPACE_ROUTES = [
+  ['GET', '/api/spaces/:spaceId', READERS],
+  ['PATCH', '/api/spaces/:spaceId', MANAGERS],
+  ['PUT', '/api/spaces/:spaceId/archived', MANAGERS],
+  ['PUT', '/api/spaces/:spaceId/pinned', READERS],
+  ['POST', '/api/spaces/:spaceId/join', READERS],
+  ['POST', '/api/spaces/:spaceId/leave', READERS],
+  ['GET', '/api/spaces/:spaceId/members', MANAGERS],
+  ['PUT', '/api/spaces/:spaceId/members/:userId', MANAGERS],
+  ['DELETE', '/api/spaces/:spaceId/members/:userId', MANAGERS],
 ] as const;
 
 it('knows every route', async () => {
@@ -40,15 +61,20 @@ it('knows every route', async () => {
   const count = [...tree.matchAll(/\(([A-Z, ]+)\)/g)]
     .flatMap((match) => match[1]?.split(', ') ?? [])
     .filter((method) => method !== 'HEAD').length;
-  expect(count, tree).toBe(ROUTES.length + 1); // and /healthz
-  for (const [method, url] of ROUTES) {
+  const all = [...ROUTES, ...SPACE_ROUTES];
+  expect(count, tree).toBe(all.length + 1); // and /healthz
+  for (const [method, url] of all) {
     expect(server.app.hasRoute({ method, url }), `${method} ${url}`).toBe(true);
   }
 });
 
 it('refuses to add a route that does not say who may call it', async () => {
   await using server = await testServer();
-  expect(() => server.app.get('/api/forgotten', () => 'x')).toThrow('does not say who may call it');
+  const message = 'does not say who may call it';
+  expect(() => server.app.get('/api/forgotten', () => 'x')).toThrow(message);
+  // Nobody could tell which space is meant.
+  const config = { access: 'documents.read' } as const;
+  expect(() => server.app.get('/api/other', { config }, () => 'x')).toThrow(message);
 });
 
 it('lets exactly the right people call every route', async () => {
@@ -63,7 +89,7 @@ it('lets exactly the right people call every route', async () => {
     if (url === '/api/auth/sign-out') continue; // it would end the session
     for (const [who, cookie] of Object.entries(people)) {
       // The input is wrong or names nobody, so that nothing changes.
-      const { status, body } = await server.call(method, url.replace(':id', randomUUID()), {
+      const { status, body } = await server.call(method, url.replace(/:\w+/, randomUUID()), {
         cookie,
         ...(method !== 'GET' && url !== '/api/invite-code' && { body: {} }),
       });
@@ -73,6 +99,51 @@ it('lets exactly the right people call every route', async () => {
       );
       if (refused) expect(status).toBe(who === 'nobody' ? 401 : 403);
     }
+  }
+});
+
+it('lets exactly the right people call every route of a space', async () => {
+  await using server = await testServer();
+  const owner = await server.person('ws_owner');
+  const space = await server.space(owner.cookie);
+  const people: Record<string, string> = {
+    nobody: '',
+    // PRD 3.2: not even the owner of the workspace gets into a private space.
+    stranger: (await server.person('ws_admin')).cookie,
+  };
+  for (const role of READERS) {
+    const { id, cookie } = await server.person('ws_member');
+    await server.setSpaceRole(space, id, role as SpaceRole);
+    people[role] = cookie;
+  }
+  for (const [method, url, allowed] of SPACE_ROUTES) {
+    for (const [who, cookie] of Object.entries(people)) {
+      const isLeaving = url.endsWith('/leave');
+      const path = url.replace(':spaceId', space).replace(':userId', randomUUID());
+      const { status, body } = await server.call(method, path, {
+        cookie,
+        // Fields that do not exist, so that nothing changes.
+        ...(['PUT', 'PATCH'].includes(method) && { body: { wrong: true } }),
+      });
+      const refused = body?.code === 'signed_out' || body?.code === 'forbidden';
+      expect(refused, `${who}: ${method} ${url} gave ${String(status)}`).toBe(
+        !(allowed as readonly string[]).includes(who),
+      );
+      if (refused) expect(status).toBe(who === 'nobody' ? 401 : 403);
+      if (isLeaving && !refused) {
+        const { id } = await server.userOf(cookie);
+        await server.setSpaceRole(space, id, who as SpaceRole);
+      }
+    }
+    expect(
+      (
+        await server.call(
+          method,
+          url.replace(':spaceId', randomUUID()).replace(':userId', randomUUID()),
+          { cookie: owner.cookie, ...(['PUT', 'PATCH'].includes(method) && { body: {} }) },
+        )
+      ).status,
+    ).toBe(404);
   }
 });
 
@@ -92,28 +163,34 @@ it('takes a changed role into account at once', async () => {
 it('refuses when the role cannot be read', async () => {
   await using server = await testServer();
   const { cookie } = await server.person('ws_owner');
-  await server.database.asOwner('alter table workspace_members rename to gone');
+  const space = await server.space(cookie);
+  await server.database.asOwner('alter table space_members rename to gone');
+  expect((await server.call('GET', `/api/spaces/${space}`, { cookie })).status).toBe(500);
+  await server.database.asOwner('alter table workspace_members rename to gone_too');
   expect((await server.call('GET', '/api/members', { cookie })).status).toBe(500);
 });
 
-describe.each(ROUTES.filter(([method]) => method !== 'GET'))('%s %s', (method, url) => {
-  it('refuses requests from other sites', async () => {
-    await using server = await testServer();
-    const { cookie } = await server.person('ws_owner');
-    for (const origin of [
-      '',
-      'null',
-      'https://evil.example',
-      'https://kb.example.org.evil.example',
-    ]) {
-      expect(await server.call(method, url, { cookie, origin })).toMatchObject({
-        status: 403,
-        body: { code: 'wrong_origin' },
-      });
-    }
-    expect((await server.call('GET', '/api/auth/session', { cookie })).status).toBe(200);
-  });
-});
+describe.each([...ROUTES, ...SPACE_ROUTES].filter(([method]) => method !== 'GET'))(
+  '%s %s',
+  (method, url) => {
+    it('refuses requests from other sites', async () => {
+      await using server = await testServer();
+      const { cookie } = await server.person('ws_owner');
+      for (const origin of [
+        '',
+        'null',
+        'https://evil.example',
+        'https://kb.example.org.evil.example',
+      ]) {
+        expect(await server.call(method, url, { cookie, origin })).toMatchObject({
+          status: 403,
+          body: { code: 'wrong_origin' },
+        });
+      }
+      expect((await server.call('GET', '/api/auth/session', { cookie })).status).toBe(200);
+    });
+  },
+);
 
 it.each(['__Secure-kb.session_token=made.up', 'kb.session_token=x'])(
   'refuses the cookie %s',

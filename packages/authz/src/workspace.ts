@@ -5,12 +5,16 @@ import type { Database, WorkspaceRole } from '@kb/db';
 
 /** PRD 3.1: the lowest role that may do it. */
 export const WORKSPACE_ACTIONS = {
+  'people.read': 'ws_member',
+  'spaces.list': 'ws_member',
+  'spaces.create': 'ws_member',
   'members.read': 'ws_admin',
   'members.invite': 'ws_admin',
   'members.deactivate': 'ws_admin',
   'members.reset_password': 'ws_admin',
   'members.change_role': 'ws_owner',
   'workspace.transfer': 'ws_owner',
+  'spaces.assign_admin': 'ws_owner',
 } as const satisfies Record<string, WorkspaceRole>;
 
 export type WorkspaceAction = keyof typeof WORKSPACE_ACTIONS;
@@ -36,8 +40,11 @@ export async function findActor(db: Database, userId: string): Promise<Actor | n
   return row ? { userId, workspaceId: row.workspace_id, role: row.role } : null;
 }
 
+export const isAtLeast = (role: WorkspaceRole, other: WorkspaceRole): boolean =>
+  RANK[role] >= RANK[other];
+
 export function mayDo(role: WorkspaceRole, action: WorkspaceAction): boolean {
-  return RANK[role] >= RANK[WORKSPACE_ACTIONS[action]];
+  return isAtLeast(role, WORKSPACE_ACTIONS[action]);
 }
 
 /**

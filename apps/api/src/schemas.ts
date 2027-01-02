@@ -6,12 +6,22 @@ import { EMAIL_PATTERN, MAX_PASSWORD_LENGTH } from '@kb/auth';
 export const email = { type: 'string', maxLength: 254, pattern: EMAIL_PATTERN };
 export const password = { type: 'string', minLength: 1, maxLength: MAX_PASSWORD_LENGTH };
 export const token = { type: 'string', minLength: 1, maxLength: 100 };
-// At least one visible character, and no control characters.
-export const name = {
+/** At least one visible character, and no control characters. */
+export const singleLine = (maxLength: number) => ({
   type: 'string',
-  maxLength: 100,
+  maxLength,
   pattern: '^[^\\p{Cc}]*[^\\p{Cc}\\s][^\\p{Cc}]*$',
-};
+});
+/** The same, but it can have several lines. */
+export const text = (maxLength: number) => ({
+  type: 'string',
+  maxLength,
+  pattern: '^(?:\\n|[^\\p{Cc}])*[^\\p{Cc}\\s](?:\\n|[^\\p{Cc}])*$',
+});
+export const name = singleLine(100);
+export const uuid = { type: 'string', format: 'uuid' };
+/** One emoji as the Unicode standard recommends it, also one that consists of several. */
+export const isEmoji = (value: string): boolean => /^\p{RGI_Emoji}$/v.test(value);
 export const invitableRole = { enum: ['ws_admin', 'ws_member'] };
 
 /** An object with these fields and no others. */
@@ -25,4 +35,4 @@ export const object = (
   additionalProperties: false,
 });
 
-export const idParams = object({ id: { type: 'string', format: 'uuid' } });
+export const idParams = object({ id: uuid });

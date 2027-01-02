@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 import { hashPassword } from '@kb/auth';
-import type { WorkspaceRole } from '@kb/db';
+import type { SpaceRole, WorkspaceRole } from '@kb/db';
 import { testDatabase } from '@kb/db/testing';
 import { createLog, createServer } from '@kb/service';
 import { addApi } from '../src/app.ts';
@@ -42,7 +42,7 @@ export async function testServer(options: Partial<Config> = {}) {
 
   /** Calls the API as the browser does on our own pages. */
   const call = async (
-    method: 'DELETE' | 'GET' | 'POST' | 'PUT',
+    method: 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT',
     url: string,
     { cookie, body, origin = ORIGIN }: { cookie?: string; body?: object; origin?: string } = {},
   ) => {
@@ -107,6 +107,24 @@ export async function testServer(options: Partial<Config> = {}) {
         .where('email', '=', email)
         .executeTakeFirstOrThrow();
       return { id, email, cookie: await this.cookieOf(email) };
+    },
+    /** Creates a space that is private unless `fields` say otherwise, and returns its ID. */
+    async space(cookie: string, fields: object = {}): Promise<string> {
+      const { body } = await call('POST', '/api/spaces', {
+        cookie,
+        body: { name: 'Space', ...fields },
+      });
+      return String(body?.id);
+    },
+    setSpaceRole: (space_id: string, user_id: string, role: SpaceRole | null) =>
+      database.db
+        .insertInto('space_members')
+        .values({ space_id, user_id, role })
+        .onConflict((conflict) => conflict.columns(['space_id', 'user_id']).doUpdateSet({ role }))
+        .execute(),
+    async userOf(cookie: string): Promise<{ id: string }> {
+      const { body } = await call('GET', '/api/auth/session', { cookie });
+      return body?.user as { id: string };
     },
     roleOf: async (id: string) =>
       (
